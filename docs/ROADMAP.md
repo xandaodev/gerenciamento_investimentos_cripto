@@ -2,7 +2,7 @@
 
 Este roadmap organiza em fases o que falta para publicar o CriptoVision para usuários reais. Ele nasceu de uma auditoria de segurança, autenticação, testes, tratamento de erros, performance e infraestrutura, e incorpora as dívidas técnicas de `docs/ARCHITECTURE.md` (§15).
 
-A numeração dos itens (#1 a #28) é a da auditoria original. Ela é mantida para facilitar referências em issues, branches e commits. Itens que surgiram depois continuam a partir do #29. Marque o checkbox quando o item estiver concluído e documentado.
+A numeração dos itens (#1 a #28) é a da auditoria original. Ela é mantida para facilitar referências em issues, branches e commits. Itens que surgiram depois continuam a partir do #29. As etapas do produto (0 a 3) têm numeração própria. Marque o checkbox quando o item estiver concluído e documentado.
 
 Prioridade das fases:
 
@@ -11,8 +11,10 @@ Prioridade das fases:
 | 1 | Confiabilidade financeira | Antes de qualquer outra coisa |
 | 2 | Pacote de deploy | Bloqueia o lançamento |
 | 3 | Antes de abrir para usuários | Antes de convidar usuários reais |
-| 4 | Qualidade e escala | Logo após o lançamento |
+| Etapas 0 a 3 | Produto usável: frontend novo e 5 funcionalidades | Depois da Fase 3 e antes da Fase 4 |
+| 4 | Qualidade e escala | Depois das etapas do produto |
 | 5 | Evolução do produto | Contínuo |
+| Próximas | Funcionalidades futuras, ainda sem ordem | Depois da Fase 4 |
 | — | Processos contínuos | A cada funcionalidade nova |
 
 ---
@@ -144,6 +146,49 @@ Prioridade das fases:
 
 ---
 
+## Etapas do produto — antes da Fase 4
+
+O frontend novo e 5 funcionalidades, nesta ordem. Uma branch e um PR por item, com plano aprovado pelo autor antes de cada etapa. O design aprovado fica em `docs/design/`.
+
+Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira Geral os consome. O frontend novo usa `/api/v1`.
+
+### Etapa 0 — Design e roadmap
+
+- [x] **0.1 — Design no repositório** (`docs/design`)
+- [x] **0.2 — Nova ordem no roadmap** (`docs/roadmap-produto`)
+
+### Etapa 1 — Monorepo
+
+- [ ] **1.0 — Backup do MySQL com a restauração conferida**, antes de mover qualquer arquivo
+- [ ] **1.1 — Backend em `backend/`** (`refactor/monorepo-backend`): build, CI, imagem, scripts e docs ajustados. `backup/` e `scripts/` ficam na raiz, com o nome do projeto fixado no Compose, para o volume do MySQL não mudar. Um teste trava o contrato usado pelo Carteira Geral
+- [ ] **1.2 — Frontend mínimo em `frontend/`** (`feat/monorepo-frontend`), no Compose e no Caddy, com dois domínios: `DOMINIO` (API, sem mudança) e `DOMINIO_APP` (frontend, com `/api` na mesma origem). O perfil local sem HTTPS continua
+
+### Etapa 2 — Base do frontend
+
+- [ ] **2.1 — `/api/v1`, OpenAPI e cliente TypeScript gerado** (`feat/api-v1`), com dinheiro como string
+- [ ] **2.2 — Sessão com refresh rotativo em cookie** (`feat/sessao-refresh`), com proteção CSRF. O `/auth/login` continua como está
+- [ ] **2.3 — Câmbio USD/BRL** (`feat/cambio`), atual e histórico
+- [ ] **2.4 — Dados das telas** (`feat/api-ativos`, a dividir em PRs menores): velas, detalhe do ativo, PNL realizado, preços diários, snapshots de patrimônio (um cache, recalculado a partir da data alterada), taxa (#26), corretora (texto opcional) e origem (`MANUAL`, `IMPORTACAO_CSV` ou `API`)
+- [ ] **2.5 — Base do frontend** (`feat/front-base`): stack, tokens, layout e CI
+- [ ] **2.6 — Login e cadastro** (`feat/front-login`)
+- [ ] **2.7 — Visão geral** (`feat/front-visao-geral`)
+- [ ] **2.8 — Ativos** (`feat/front-ativos`)
+- [ ] **2.9 — Nova transação** (`feat/front-nova-transacao`) e a lista de Transações, em PR próprio
+- [ ] **2.10 — Simulações** (`feat/front-simulacoes`), com os mesmos casos de teste no backend e no frontend
+
+Meta, Imposto de Renda, Importar, Salvar cenário e push aparecem no design, mas ficam ocultos até existirem.
+
+### Etapa 3 — Funcionalidades novas
+
+- [ ] **3.1 — Comparação com CDI, Ibovespa e BTC** (`feat/comparacao`), com o retorno por TWR
+- [ ] **3.2 — Modo privacidade** (`feat/privacidade`), com a tela de Configurações
+- [ ] **3.3 — Alocação-alvo e rebalanceamento** (`feat/alocacao`)
+- [ ] **3.4 — Diário de operações com voz** (`feat/diario`)
+- [ ] **3.5 — Alertas inteligentes** (`feat/alertas`), por e-mail e Telegram
+- [ ] **3.6 — Revisão da política de privacidade** (`docs/politica-terceiros`), com os serviços de terceiros que entraram. O #29 continua valendo em cada PR
+
+---
+
 ## Fase 4 — Qualidade e escala
 
 - [ ] **#17 — Performance da reconstrução e das consultas**
@@ -192,6 +237,17 @@ Prioridade das fases:
   - **Correção:** usar `Instant` (ou `OffsetDateTime` em UTC) de ponta a ponta, com migration se o tipo da coluna mudar.
   - **Parcial (#11):** as datas novas já são gravadas em UTC, a informada convertida pelo DTO e a automática vinda do `Clock` UTC, e não dependem mais do fuso da JVM. Faltam o tipo `Instant` na entidade, a resposta com a marcação do fuso (`Z`) e a correção das transações antigas gravadas por uma máquina fora de UTC.
 
+- [ ] **#30 — O cache da imagem no CI está comprovado só em parte**
+  - **Problema:** o cache do GitHub Actions (PR #34) foi dado como funcionando sem prova. Nas duas primeiras execuções (PR #34 e `main`), ele estava vazio e o Maven baixou tudo.
+  - **Arquivo:** `.github/workflows/backend-tests.yml`, `Dockerfile`
+  - **Já verificado:** no PR #35 e no `main` seguinte, a camada do `dependency:go-offline` veio do cache em cerca de 3 segundos, sem o Maven rodar (antes, 22 a 25 segundos).
+  - **Correção:** verificar se o passo `package`, que roda a cada mudança de código, ainda baixa algo do Maven Central, e se o cache se mantém depois do monorepo (etapa 1.1). Se ainda baixar, o job continua exposto ao `429`.
+
+- [ ] **#31 — Duas causas de falha registradas sem reprodução**
+  - **Problema:** duas explicações foram escritas como fato, mas são inferência: o SIGPIPE com `pipefail` como causa do falso negativo do `testar-stack.sh` (PR #34), e a queda da API ao subir antes do MySQL como causa da falha na mutação do `depends_on` (PR #31, que também tirava o `USER` ao mesmo tempo).
+  - **Arquivo:** `scripts/testar-stack.sh`, `docker-compose.yml`, `docs/ARCHITECTURE.md`, `CLAUDE.md`
+  - **Correção:** reproduzir cada uma isoladamente, com uma mudança por vez, e corrigir a documentação se a causa for outra. Testar também a mutação do `USER` sozinha.
+
 ---
 
 ## Fase 5 — Evolução do produto
@@ -200,6 +256,7 @@ Prioridade das fases:
   - **Problema:** não há suporte a taxas nem lucro realizado consolidado (dívidas #7 e #8 do §15). O lucro da venda é calculado em `processarTransacao` e descartado.
   - **Arquivo:** `src/main/java/br/com/criptovision/service/CarteiraService.java`, `src/main/java/br/com/criptovision/model/Transacao.java`
   - **Correção:** adicionar taxa à transação (com migration), incorporá-la ao custo, e expor o lucro realizado por ativo no resumo. Documentar as fórmulas em `docs/BUSINESS_RULES.md`.
+  - **Antecipado:** a taxa e o lucro realizado entram na etapa 2.4.
 
 - [ ] **#27 — Política de senha mais forte**
   - **Problema:** o cadastro só exige mínimo de 8 caracteres e não verifica senhas vazadas.
@@ -210,6 +267,24 @@ Prioridade das fases:
   - **Problema:** o cache de cotações é local à instância (dívida #12 do §15). Só importa quando houver mais de uma instância.
   - **Arquivo:** `src/main/java/br/com/criptovision/cotacao/cache/CotacaoCache.java`
   - **Correção:** quando escalar horizontalmente, migrar para um cache compartilhado (por exemplo, Redis) mantendo as regras de TTL e fallback.
+
+---
+
+## Próximas
+
+Depois da Fase 4, ainda sem ordem definida. A LGPD (exportar dados e excluir conta) não está aqui porque já foi feita no #10.
+
+- [ ] **#32 — Compra paga com USDT conta como aporte; falta um tipo de transação de conversão**
+  - **Problema:** registrar uma compra de BTC paga com USDT não debita o saldo de USDT. A compra conta como dinheiro novo no total aportado e, na etapa 3.1, no cálculo do retorno. Se o USDT também estiver registrado na carteira, o mesmo dinheiro conta duas vezes.
+  - **Correção:** criar um tipo de transação de conversão, que debita um ativo e credita outro sem contar como aporte nem retirada. Ele é necessário quando a importação da Binance entrar, porque os pares negociados lá são conversões. Até lá, vale a regra atual, a ser confirmada e documentada na etapa 3.1.
+- [ ] **Relatório completo de IR:** ganho de capital mensal, isenção, DARF e ficha Bens e Direitos, com o custo em BRL no câmbio da data da compra
+- [ ] **Importação automática:** CSV da Binance, depois API somente-leitura, outras corretoras e endereço de carteira (depende do #32)
+- [ ] **Planejador/simulador de DCA**
+- [ ] **Resumo mensal por e-mail**
+- [ ] **2FA**
+- [ ] **Tela de sessões ativas e histórico de acessos**
+- [ ] **PWA com notificações**
+- [ ] **Monetização:** plano grátis e plano pago
 
 ---
 
