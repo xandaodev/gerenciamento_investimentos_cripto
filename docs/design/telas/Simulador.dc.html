@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CriptoVision — Simulações</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B1115}
+a{color:#E3ECEF;text-decoration:none}a:hover{color:#8FD3E8}
+button{font-family:inherit;cursor:pointer}
+input:focus{outline:2px solid #8FD3E8;outline-offset:1px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B1115; color: #E3ECEF; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid #1E2A31">
+<a href="Main.dc.html" style="font-size: 17px; font-weight: 600">cripto<span style="font-family: 'IBM Plex Mono', monospace; color: #8FD3E8">vision</span></a>
+<nav style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Visão geral</a>
+<a href="Ativos.dc.html" style="padding: 8px 12px; color: #8FA3AD">Ativos</a>
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Transações</a>
+<a href="Simulador.dc.html" style="padding: 8px 12px; border-bottom: 2px solid #8FD3E8">Simulações</a>
+<a href="Alocacao.dc.html" style="padding: 8px 12px; color: #8FA3AD">Alocação</a>
+<a href="Alertas.dc.html" style="padding: 8px 12px; color: #8FA3AD">Alertas</a>
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Imposto de Renda</a>
+</nav>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8FA3AD; white-space: nowrap" title="Cotação do dólar comercial">US$ 1 = <span style="color: #E3ECEF">R$ 5,40</span> <span style="color: #7FDBA6">+0,32%</span></span>
+<a href="NovaTransacao.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 16px; background: #8FD3E8; color: #08202A; font-weight: 600; border-radius: 4px">+ Nova transação</a>
+</header>
+
+<main style="max-width: 1180px; margin: 0 auto; padding: 32px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em">Simulações</h1>
+<p style="margin: 0; color: #8FA3AD">Teste cenários com a sua carteira real. Nada aqui altera suas transações.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px" role="tablist" aria-label="Tipo de simulação">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="3"><button role="tab" onClick="{{ m.pick }}" style="{{ m.style }}"><span style="display: block; font-weight: 600">{{ m.title }}</span><span style="display: block; font-size: 12px; color: #8FA3AD; margin-top: 2px">{{ m.sub }}</span></button></sc-for>
+</div>
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 380px; min-width: 0; background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">1 · Ativo</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{ coins }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.pick }}" style="{{ c.style }}">{{ c.sym }}</button></sc-for>
+</div>
+<span style="font-size: 13px; color: #8FA3AD">Você tem <span style="font-family: 'IBM Plex Mono', monospace; color: #E3ECEF">{{ qty }} {{ sym }}</span> · preço médio <span style="font-family: 'IBM Plex Mono', monospace; color: #E3ECEF">{{ avg }}</span> · hoje <span style="font-family: 'IBM Plex Mono', monospace; color: #E3ECEF">{{ price }}</span></span>
+</div>
+
+<sc-if value="{{ isTarget }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<label for="alvo" style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">2 · Preço-alvo do {{ sym }} (US$)</label>
+<input id="alvo" type="number" value="{{ target }}" onChange="{{ setTarget }}" style="min-height: 52px; padding: 0 14px; background: #0B1115; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 22px">
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ chips }}" as="ch" hint-placeholder-count="6"><button onClick="{{ ch.pick }}" style="{{ ch.style }}">{{ ch.label }}</button></sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isBuy }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<label for="valor" style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">2 · Quanto você compraria (US$)</label>
+<input id="valor" type="number" value="{{ amount }}" onChange="{{ setAmount }}" style="min-height: 52px; padding: 0 14px; background: #0B1115; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 22px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<label for="preco" style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">3 · A que preço (US$)</label>
+<input id="preco" type="number" value="{{ buyPrice }}" onChange="{{ setBuyPrice }}" style="min-height: 44px; padding: 0 14px; background: #0B1115; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 17px">
+<span style="font-size: 12px; color: #7F939C">Preenchido com a cotação atual. Mude para simular uma compra num preço limite.</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSell }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<label for="pct" style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">2 · Quanto da posição vender: {{ sellPct }}%</label>
+<input id="pct" type="range" min="5" max="100" step="5" value="{{ sellPct }}" onChange="{{ setSell }}" style="accent-color: #8FD3E8; min-height: 32px">
+<span style="font-size: 12px; color: #7F939C">Usa a cotação atual. Mostra o lucro que você realizaria e o que sobra na posição.</span>
+</div>
+</sc-if>
+</div>
+
+<div style="flex: 1.3 1 460px; min-width: 0; background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 22px">
+<span style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">Resultado</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #8FA3AD">{{ headLabel }}</span>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 44px; font-weight: 500; letter-spacing: -0.02em; color: {{ headColor }}">{{ head }}</span>
+<span style="font-family: 'IBM Plex Mono', monospace; color: {{ headColor }}">{{ headSub }}</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="position: relative; height: 56px">
+<div style="position: absolute; left: 0; right: 0; top: 27px; height: 2px; background: #2A3A42"></div>
+<sc-for list="{{ marks }}" as="mk" hint-placeholder-count="3">
+<div style="{{ mk.pos }}"><div style="{{ mk.dot }}"></div><span style="font-size: 11px; color: #8FA3AD; white-space: nowrap">{{ mk.label }}</span></div>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #1E2A31; border: 1px solid #1E2A31">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+<div style="background: #111A1F; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #8FA3AD">{{ r.k }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 17px; color: {{ r.c }}">{{ r.v }}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button style="min-height: 44px; padding: 0 16px; background: transparent; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF">Criar alerta neste preço</button>
+<button style="min-height: 44px; padding: 0 16px; background: transparent; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF">Salvar cenário</button>
+</div>
+</div>
+</section>
+<p style="margin: 0; font-size: 12px; color: #7F939C">Simulação não considera taxas da corretora nem impostos. Valores de exemplo.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'target', coin: 'BTC', target: 100000, amount: 500, buyPrice: null, sellPct: 25 }; }
+  renderVals() {
+    const C = { BTC: { qty: 0.0412, avg: 61250, price: 68420 }, ETH: { qty: 0.85, avg: 3120, price: 2985 }, LINK: { qty: 142.5, avg: 13.8, price: 16.42 } };
+    const s = this.state, a = C[s.coin], up = '#7FDBA6', dn = '#F38D84';
+    const usd = (v, d) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2 }).format(v);
+    const brl = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v * 5.4);
+    const dp = a.price < 50 ? 4 : 2;
+    const sg = (v) => (v >= 0 ? '+' : '−');
+    const pc = (v) => sg(v) + Math.abs(v).toFixed(2).replace('.', ',') + '%';
+    const pill = (on) => 'min-height: 40px; min-width: 64px; padding: 0 14px; border-radius: 4px; border: 1px solid ' + (on ? '#8FD3E8' : '#2A3A42') + '; background: ' + (on ? '#0F1E25' : 'transparent') + '; color: ' + (on ? '#8FD3E8' : '#E3ECEF') + '; font-family: IBM Plex Mono, monospace; font-weight: 600';
+    const modeDefs = [['target', 'Preço-alvo', 'Lucro ou perda se o ativo chegar a um preço'], ['buy', 'Nova compra', 'Como uma compra muda seu preço médio'], ['sell', 'Venda parcial', 'Quanto você realiza vendendo uma parte']];
+    const modes = modeDefs.map(([id, t, sub]) => ({ title: t, sub, pick: () => this.setState({ mode: id }), style: 'text-align: left; min-height: 56px; padding: 10px 16px; border-radius: 4px; background: ' + (s.mode === id ? '#0F1E25' : '#111A1F') + '; border: 1px solid ' + (s.mode === id ? '#8FD3E8' : '#1E2A31') + '; color: #E3ECEF; flex: 1 1 220px' }));
+    const coins = Object.keys(C).map((k) => ({ sym: k, style: pill(k === s.coin), pick: () => { const tgt = { BTC: 100000, ETH: 4000, LINK: 25 }[k]; this.setState({ coin: k, target: tgt, buyPrice: null }); } }));
+    const mk = (pct, label, col) => ({ pos: 'position: absolute; top: 20px; left: ' + pct + '%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px', dot: 'width: 14px; height: 14px; border-radius: 50%; background: ' + col + '; border: 2px solid #111A1F', label });
+    let v = {};
+    if (s.mode === 'target') {
+      const t = Number(s.target) || 0, pnl = (t - a.avg) * a.qty, diff = (t / a.price - 1) * 100;
+      const lo = Math.min(a.avg, a.price, t) * 0.9, hi = Math.max(a.avg, a.price, t) * 1.05, pos = (x) => ((x - lo) / (hi - lo) * 92 + 4).toFixed(1);
+      v = { headLabel: 'Se o ' + s.coin + ' chegar a ' + usd(t, dp) + ', seu resultado sobre o preço médio será', head: sg(pnl) + usd(Math.abs(pnl)), headSub: sg(pnl) + brl(Math.abs(pnl)) + ' · ' + pc((t / a.avg - 1) * 100), headColor: pnl >= 0 ? up : dn,
+        marks: [mk(pos(a.avg), 'Preço médio', '#8FA3AD'), mk(pos(a.price), 'Hoje', '#E3ECEF'), mk(pos(t), 'Alvo', '#8FD3E8')],
+        rows: [{ k: 'Posição hoje', v: usd(a.qty * a.price), c: '#E3ECEF' }, { k: 'Posição no alvo', v: usd(a.qty * t), c: '#E3ECEF' }, { k: 'Distância do preço atual', v: pc(diff), c: diff >= 0 ? up : dn }, { k: 'Ganho/perda em relação a hoje', v: sg(t - a.price) + usd(Math.abs((t - a.price) * a.qty)), c: t >= a.price ? up : dn }] };
+    } else if (s.mode === 'buy') {
+      const bp = Number(s.buyPrice ?? a.price) || a.price, amt = Number(s.amount) || 0, q = amt / bp, nq = a.qty + q, navg = (a.qty * a.avg + amt) / nq, d = (navg / a.avg - 1) * 100;
+      const lo = Math.min(a.avg, navg, bp) * 0.97, hi = Math.max(a.avg, navg, bp) * 1.03, pos = (x) => ((x - lo) / (hi - lo) * 92 + 4).toFixed(1);
+      v = { headLabel: 'Comprando ' + usd(amt) + ' de ' + s.coin + ' a ' + usd(bp, dp) + ', seu preço médio vai para', head: usd(navg, dp), headSub: (d >= 0 ? 'sobe ' : 'cai ') + pc(d).slice(1) + ' (era ' + usd(a.avg, dp) + ')', headColor: d <= 0 ? up : dn,
+        marks: [mk(pos(a.avg), 'Médio atual', '#8FA3AD'), mk(pos(navg), 'Novo médio', '#8FD3E8'), mk(pos(bp), 'Compra', '#E3ECEF')],
+        rows: [{ k: 'Quantidade comprada', v: q.toLocaleString('pt-BR', { maximumFractionDigits: 6 }) + ' ' + s.coin, c: '#E3ECEF' }, { k: 'Nova quantidade total', v: nq.toLocaleString('pt-BR', { maximumFractionDigits: 6 }), c: '#E3ECEF' }, { k: 'Total investido', v: usd(a.qty * a.avg + amt), c: '#E3ECEF' }, { k: 'PNL logo após a compra', v: sg(nq * a.price - (a.qty * a.avg + amt)) + usd(Math.abs(nq * a.price - (a.qty * a.avg + amt))), c: nq * a.price >= a.qty * a.avg + amt ? up : dn }] };
+    } else {
+      const f = s.sellPct / 100, q = a.qty * f, real = (a.price - a.avg) * q;
+      v = { headLabel: 'Vendendo ' + s.sellPct + '% (' + q.toLocaleString('pt-BR', { maximumFractionDigits: 6 }) + ' ' + s.coin + ') hoje, você realiza', head: sg(real) + usd(Math.abs(real)), headSub: sg(real) + brl(Math.abs(real)), headColor: real >= 0 ? up : dn,
+        marks: [mk(4, '0%', '#8FA3AD'), mk((s.sellPct * 0.92 + 4).toFixed(1), 'Venda', '#8FD3E8'), mk(96, '100%', '#8FA3AD')],
+        rows: [{ k: 'Você recebe', v: usd(q * a.price), c: '#E3ECEF' }, { k: 'Fica na posição', v: (a.qty - q).toLocaleString('pt-BR', { maximumFractionDigits: 6 }) + ' ' + s.coin, c: '#E3ECEF' }, { k: 'Preço médio restante', v: usd(a.avg, dp), c: '#E3ECEF' }, { k: 'Entra no IR do mês', v: brl(q * a.price), c: '#8FD3E8' }] };
+    }
+    const chipDefs = [-20, -10, 10, 25, 50, 100];
+    return Object.assign({
+      modes, coins, sym: s.coin, qty: a.qty.toLocaleString('pt-BR', { maximumFractionDigits: 6 }), avg: usd(a.avg, dp), price: usd(a.price, dp),
+      isTarget: s.mode === 'target', isBuy: s.mode === 'buy', isSell: s.mode === 'sell',
+      target: s.target, setTarget: (e) => this.setState({ target: e.target.value }),
+      chips: chipDefs.map((p) => ({ label: (p > 0 ? '+' : '−') + Math.abs(p) + '%', pick: () => this.setState({ target: +(a.price * (1 + p / 100)).toFixed(dp) }), style: 'min-height: 36px; padding: 0 12px; border-radius: 3px; border: 1px solid #2A3A42; background: transparent; color: ' + (p < 0 ? dn : up) + '; font-family: IBM Plex Mono, monospace; font-size: 13px' })),
+      amount: s.amount, setAmount: (e) => this.setState({ amount: e.target.value }),
+      buyPrice: s.buyPrice ?? a.price, setBuyPrice: (e) => this.setState({ buyPrice: e.target.value }),
+      sellPct: s.sellPct, setSell: (e) => this.setState({ sellPct: Number(e.target.value) })
+    }, v);
+  }
+}
+</script>
+</body>
+</html>
