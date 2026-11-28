@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.hasItem;
@@ -134,9 +135,9 @@ class PadronizacaoErrosHttpTest {
 
     @Test
     void devePadronizar401ComTokenDeUsuarioInexistente() throws Exception {
-        String token = tokenService.gerarToken(
-            new Usuario("usuario.removido", "hash-qualquer")
-        );
+        Usuario removido = new Usuario("usuario.removido", "hash-qualquer");
+        ReflectionTestUtils.setField(removido, "id", 999_999L);
+        String token = tokenService.gerarToken(removido);
 
         mockMvc.perform(get("/transacoes")
                 .header(

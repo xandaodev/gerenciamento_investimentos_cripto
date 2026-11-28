@@ -4,6 +4,7 @@ import br.com.criptovision.model.Usuario;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -42,15 +43,15 @@ class TokenServiceTest {
     }
 
     @Test
-    void deveDevolverLoginEVersaoDeUmTokenValido() {
-        Usuario usuario = new Usuario("alexandre", "hash");
+    void deveDevolverLoginContaEVersaoDeUmTokenValido() {
+        Usuario usuario = usuarioGravado();
         usuario.revogarTokens();
         usuario.revogarTokens(); // versão 2
 
         String token = tokenService.gerarToken(usuario);
 
         assertThat(tokenService.validarToken(token))
-            .contains(new TokenService.TokenValido("alexandre", 2));
+            .contains(new TokenService.TokenValido("alexandre", 7, 2));
         assertThat(JWT.decode(token).getAudience())
             .containsExactly(TokenService.AUDIENCIA);
     }
@@ -61,6 +62,7 @@ class TokenServiceTest {
             .withIssuer(TokenService.EMISSOR)
             .withAudience("outro-sistema")
             .withSubject("alexandre")
+            .withClaim(TokenService.CLAIM_CONTA, 7L)
             .withClaim(TokenService.CLAIM_VERSAO, 0L)
             .withExpiresAt(AGORA.plusSeconds(60)));
 
@@ -69,14 +71,33 @@ class TokenServiceTest {
 
     @Test
     void deveRecusarTokenSemAVersao() {
-        // como os tokens emitidos antes desta mudança
         String token = assinar(JWT.create()
             .withIssuer(TokenService.EMISSOR)
             .withAudience(TokenService.AUDIENCIA)
             .withSubject("alexandre")
+            .withClaim(TokenService.CLAIM_CONTA, 7L)
             .withExpiresAt(AGORA.plusSeconds(60)));
 
         assertThat(tokenService.validarToken(token)).isEmpty();
+    }
+
+    @Test
+    void deveRecusarTokenSemAConta() {
+        // como os tokens emitidos antes de o ID da conta entrar no token
+        String token = assinar(JWT.create()
+            .withIssuer(TokenService.EMISSOR)
+            .withAudience(TokenService.AUDIENCIA)
+            .withSubject("alexandre")
+            .withClaim(TokenService.CLAIM_VERSAO, 0L)
+            .withExpiresAt(AGORA.plusSeconds(60)));
+
+        assertThat(tokenService.validarToken(token)).isEmpty();
+    }
+
+    @Test
+    void naoDeveGerarTokenParaUsuarioAindaNaoGravado() {
+        assertThatThrownBy(() -> tokenService.gerarToken(new Usuario("alexandre", "hash")))
+            .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -85,14 +106,14 @@ class TokenServiceTest {
             "outro-segredo-tambem-com-mais-de-32-bytes", relogio
         );
 
-        String token = outro.gerarToken(new Usuario("alexandre", "hash"));
+        String token = outro.gerarToken(usuarioGravado());
 
         assertThat(tokenService.validarToken(token)).isEmpty();
     }
 
     @Test
     void deveExpirarDepoisDeDuasHoras() {
-        String token = tokenService.gerarToken(new Usuario("alexandre", "hash"));
+        String token = tokenService.gerarToken(usuarioGravado());
 
         TokenService quaseDuasHorasDepois = new TokenService(SEGREDO, Clock.fixed(
             AGORA.plus(TokenService.VALIDADE).minusSeconds(1), ZoneOffset.UTC
@@ -108,6 +129,12 @@ class TokenServiceTest {
     @Test
     void deveRecusarTextoQueNaoEUmToken() {
         assertThat(tokenService.validarToken("nao-e-um-jwt")).isEmpty();
+    }
+
+    private static Usuario usuarioGravado() {
+        Usuario usuario = new Usuario("alexandre", "hash");
+        ReflectionTestUtils.setField(usuario, "id", 7L);
+        return usuario;
     }
 
     private static String assinar(com.auth0.jwt.JWTCreator.Builder construtor) {

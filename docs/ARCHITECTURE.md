@@ -552,10 +552,11 @@ O token é assinado com HMAC-SHA256 usando o segredo `JWT_SECRET` e contém:
 | `iss` | `CriptoVision API` |
 | `aud` | `criptovision-api` |
 | `sub` | o login do usuário |
+| `conta` | o ID da conta no momento da emissão |
 | `versao` | a versão dos tokens do usuário no momento da emissão |
 | `iat` / `exp` | a emissão e a expiração, 2 horas depois |
 
-O `TokenService` só aceita tokens com esse emissor, essa audiência e a claim `versao`, com o tempo vindo do `Clock`. Na inicialização, ele exige um `JWT_SECRET` de ao menos 32 bytes, o mínimo para o HMAC-SHA256 (RFC 7518), e recusa o valor de exemplo do `.env.example`. Com um segredo fraco, a aplicação não sobe.
+O `TokenService` só aceita tokens com esse emissor, essa audiência e as claims `conta` e `versao`, com o tempo vindo do `Clock`. Na inicialização, ele exige um `JWT_SECRET` de ao menos 32 bytes, o mínimo para o HMAC-SHA256 (RFC 7518), e recusa o valor de exemplo do `.env.example`. Com um segredo fraco, a aplicação não sobe.
 
 ### Conta e direitos do titular
 
@@ -571,11 +572,13 @@ O `ContaController` (`/conta`) atende os direitos do titular da LGPD. A polític
 
 Uma requisição que já estava em andamento quando a conta foi excluída, como uma transação esperando o bloqueio, não encontra mais o usuário no `bloquearPorId`. Ela recebe `ContaInexistenteException` e responde `401`, como um token de conta inexistente. Antes, isso virava um `IllegalStateException` e um `500`.
 
+A exclusão libera o login para um novo cadastro, e toda conta começa na versão 0. Por isso o token leva também o ID da conta, e o `SecurityFilter` exige login, ID e versão iguais aos do banco: só com o login e a versão, o token de uma conta excluída abriria a conta nova de outra pessoa com o mesmo login, enquanto estivesse no prazo.
+
 Toda funcionalidade nova que trate dados pessoais precisa entrar na exportação, na exclusão e na política (ROADMAP #29).
 
 ### Revogação dos tokens
 
-Cada usuário tem uma `versao_token` (migration `V4`). O token carrega a versão com que foi emitido, e o `SecurityFilter` só autentica a requisição se ela for igual à do banco. Isso não custa uma consulta extra, porque o filtro já carrega o usuário a cada requisição. Incrementar a versão revoga todos os tokens do usuário, em todos os dispositivos:
+Cada usuário tem uma `versao_token` (migration `V4`). O token carrega a versão com que foi emitido, e o `SecurityFilter` só autentica a requisição se ela for igual à do banco (junto com o ID da conta). Isso não custa uma consulta extra, porque o filtro já carrega o usuário a cada requisição. Incrementar a versão revoga todos os tokens do usuário, em todos os dispositivos:
 
 * `POST /auth/logout` incrementa a versão e responde `204`;
 * `PUT /auth/senha` confere a senha atual, troca a senha, incrementa a versão e devolve um token novo para a sessão atual continuar. A senha atual errada responde `400` e conta como falha de login para a proteção contra força bruta, então quem roubar um token não consegue testar senhas por ali.

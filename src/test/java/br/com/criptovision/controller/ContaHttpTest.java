@@ -169,6 +169,26 @@ class ContaHttpTest {
     }
 
     @Test
+    void tokenDaContaExcluidaNaoDeveAbrirUmaContaNovaComOMesmoLogin() throws Exception {
+        // o login fica livre na exclusão: outra pessoa pode cadastrá-lo enquanto
+        // o token antigo ainda está no prazo, e as duas contas começam na versão 0
+        Usuario antigo = criarUsuario("conta.reciclada");
+        String tokenAntigo = tokenService.gerarToken(antigo);
+        excluir(tokenAntigo, SENHA).andExpect(status().isNoContent());
+
+        Usuario novo = criarUsuario("conta.reciclada");
+        salvar(novo, "BTC", "1", "65000", TipoTransacao.COMPRA, LocalDateTime.parse("2025-03-10T17:00:00"));
+
+        mockMvc.perform(get("/transacoes").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAntigo))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/conta/exportacao").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenAntigo))
+            .andExpect(status().isUnauthorized());
+
+        // a dona da conta nova continua com acesso
+        exportar(novo).andExpect(status().isOk()).andExpect(jsonPath("$.transacoes", hasSize(1)));
+    }
+
+    @Test
     void exclusaoComSenhaErradaNaoDeveApagarNada() throws Exception {
         Usuario titular = criarUsuario("conta.senha.errada");
         salvar(titular, "BTC", "1", "65000", TipoTransacao.COMPRA, LocalDateTime.parse("2025-03-10T17:00:00"));
