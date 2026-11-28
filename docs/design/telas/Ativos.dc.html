@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CriptoVision — Ativos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B1115}
+a{color:#E3ECEF;text-decoration:none}a:hover{color:#8FD3E8}
+table{border-collapse:collapse}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B1115; color: #E3ECEF; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid #1E2A31">
+<a href="Main.dc.html" style="font-size: 17px; font-weight: 600">cripto<span style="font-family: 'IBM Plex Mono', monospace; color: #8FD3E8">vision</span></a>
+<nav style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Visão geral</a>
+<a href="Ativos.dc.html" style="padding: 8px 12px; border-bottom: 2px solid #8FD3E8">Ativos</a>
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Transações</a>
+<a href="Simulador.dc.html" style="padding: 8px 12px; color: #8FA3AD">Simulações</a>
+<a href="Alocacao.dc.html" style="padding: 8px 12px; color: #8FA3AD">Alocação</a>
+<a href="Alertas.dc.html" style="padding: 8px 12px; color: #8FA3AD">Alertas</a>
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Imposto de Renda</a>
+</nav>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8FA3AD; white-space: nowrap" title="Cotação do dólar comercial">US$ 1 = <span style="color: #E3ECEF">R$ 5,40</span> <span style="color: #7FDBA6">+0,32%</span></span>
+<a href="NovaTransacao.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 16px; background: #8FD3E8; color: #08202A; font-weight: 600; border-radius: 4px">+ Nova transação</a>
+</header>
+
+<main style="max-width: 1376px; margin: 0 auto; padding: 28px 32px 40px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<aside style="flex: 1 1 280px; min-width: 0; background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px">
+<div style="padding: 14px 16px; border-bottom: 1px solid #1E2A31; display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600">4 ativos</span><span style="font-size: 12px; color: #8FA3AD">por valor</span></div>
+<sc-for list="{{ list }}" as="l" hint-placeholder-count="4">
+<a href="Ativos.dc.html" style="{{ l.style }}">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{ l.sym }}</span><span style="font-size: 12px; color: #8FA3AD">{{ l.alloc }} da carteira</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; align-items: flex-end; font-family: 'IBM Plex Mono', monospace"><span>{{ l.value }}</span><span style="font-size: 12px; color: {{ l.c }}">{{ l.ch }}</span></div>
+</a>
+</sc-for>
+</aside>
+
+<section style="flex: 999 1 720px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="color: #8FA3AD">Bitcoin · BTC</span>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 36px; font-weight: 500">US$ 68.420,00</span>
+<span style="font-family: 'IBM Plex Mono', monospace; color: #7FDBA6">+US$ 1.545,10 (+2,31%) <span style="color: #8FA3AD; font-family: 'IBM Plex Sans', sans-serif">24h</span></span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="Simulador.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid #23404C; background: #0F1E25; color: #8FD3E8; border-radius: 4px">Simular</a>
+<button style="min-height: 40px; padding: 0 14px; border: 1px solid #2A3A42; background: transparent; color: #E3ECEF; border-radius: 4px">Criar alerta</button>
+<a href="NovaTransacao.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid #2A3A42; border-radius: 4px">Comprar / vender</a>
+</div>
+</div>
+<div style="display: flex; gap: 2px" role="group" aria-label="Intervalo do gráfico">
+<sc-for list="{{ tfs }}" as="t" hint-placeholder-count="6"><button style="{{ t.style }}">{{ t.l }}</button></sc-for>
+</div>
+<div style="position: relative; display: flex; gap: 3px; height: 260px; border-bottom: 1px solid #1E2A31">
+<div style="position: absolute; left: 0; right: 0; top: {{ avgTop }}px; border-top: 1px dashed #8FA3AD"></div>
+<span style="position: absolute; right: 0; top: {{ avgLabelTop }}px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: #08202A; background: #8FA3AD; padding: 1px 6px">seu preço médio US$ 61.250</span>
+<sc-for list="{{ candles }}" as="k" hint-placeholder-count="64"><div style="position: relative; flex: 1 1 0"><div style="{{ k.wick }}"></div><div style="{{ k.body }}"></div></div></sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #1E2A31; border: 1px solid #1E2A31; border-radius: 4px; overflow: hidden">
+<sc-for list="{{ stats }}" as="s" hint-placeholder-count="8">
+<div style="background: #111A1F; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #8FA3AD">{{ s.k }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; color: {{ s.c }}">{{ s.v }}</span></div>
+</sc-for>
+</div>
+
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px">
+<div style="padding: 14px 20px; border-bottom: 1px solid #1E2A31; display: flex; justify-content: space-between"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Transações de BTC</h2><span style="font-size: 12px; color: #8FA3AD">Importadas da Binance · 2 manuais</span></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 860px; font-size: 13px">
+<thead><tr style="color: #8FA3AD; text-align: right"><th style="text-align: left; font-weight: 500; padding: 10px 20px">Data</th><th style="text-align: left; font-weight: 500; padding: 10px 12px">Tipo</th><th style="font-weight: 500; padding: 10px 12px">Quantidade</th><th style="font-weight: 500; padding: 10px 12px">Preço</th><th style="font-weight: 500; padding: 10px 12px">Total</th><th style="font-weight: 500; padding: 10px 12px">Origem</th><th style="text-align: left; font-weight: 500; padding: 10px 20px">Diário</th></tr></thead>
+<tbody>
+<sc-for list="{{ txs }}" as="x" hint-placeholder-count="4">
+<tr style="border-top: 1px solid #1E2A31; text-align: right; font-family: 'IBM Plex Mono', monospace"><td style="text-align: left; padding: 12px 20px">{{ x.d }}</td><td style="text-align: left; padding: 12px 12px; color: {{ x.c }}; font-family: 'IBM Plex Sans', sans-serif">{{ x.t }}</td><td style="padding: 12px">{{ x.q }}</td><td style="padding: 12px">{{ x.p }}</td><td style="padding: 12px">{{ x.tot }}</td><td style="padding: 12px; color: #8FA3AD; font-family: 'IBM Plex Sans', sans-serif">{{ x.o }}</td><td style="text-align: left; padding: 12px 20px; font-family: 'IBM Plex Sans', sans-serif; color: #8FA3AD; max-width: 260px">{{ x.n }}</td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const up = '#7FDBA6', dn = '#F38D84';
+    let s = 41; const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    let o = 120; const candles = [];
+    for (let i = 0; i < 64; i++) {
+      const c = Math.max(30, Math.min(235, o + (r() - 0.44) * 22)), hi = Math.max(o, c) + r() * 10, lo = Math.min(o, c) - r() * 10, col = c >= o ? up : dn;
+      candles.push({ wick: 'position: absolute; left: 50%; width: 1px; background: ' + col + '; top: ' + (260 - hi) + 'px; height: ' + (hi - lo) + 'px', body: 'position: absolute; left: 0; right: 0; background: ' + col + '; top: ' + (260 - Math.max(o, c)) + 'px; height: ' + Math.max(2, Math.abs(c - o)) + 'px' });
+      o = c;
+    }
+    const sel = (on) => 'display: flex; justify-content: space-between; align-items: center; min-height: 60px; padding: 10px 16px; border-top: 1px solid #1E2A31; ' + (on ? 'background: #0F1E25; box-shadow: inset 2px 0 0 #8FD3E8' : '');
+    const tf = (on) => 'min-height: 32px; padding: 0 12px; border: 1px solid ' + (on ? '#8FD3E8' : '#2A3A42') + '; background: ' + (on ? '#8FD3E8' : 'transparent') + '; color: ' + (on ? '#08202A' : '#8FA3AD') + '; font-family: IBM Plex Mono, monospace; font-size: 12px; border-radius: 3px';
+    return {
+      candles, avgTop: 150, avgLabelTop: 132,
+      tfs: ['15m', '1h', '4h', '1D', '1S', '1M'].map((l) => ({ l, style: tf(l === '4h') })),
+      list: [
+        { sym: 'BTC', alloc: '33,1%', value: 'US$ 2.818,90', ch: '+2,31%', c: up, style: sel(true) },
+        { sym: 'ETH', alloc: '29,8%', value: 'US$ 2.537,25', ch: '−1,42%', c: dn, style: sel(false) },
+        { sym: 'LINK', alloc: '27,5%', value: 'US$ 2.339,85', ch: '+4,87%', c: up, style: sel(false) },
+        { sym: 'USDT', alloc: '9,6%', value: 'US$ 820,00', ch: '+0,01%', c: up, style: sel(false) }
+      ],
+      stats: [
+        { k: 'Quantidade', v: '0,0412 BTC', c: '#E3ECEF' }, { k: 'Preço médio', v: 'US$ 61.250,00', c: '#E3ECEF' },
+        { k: 'Total investido', v: 'US$ 2.523,50', c: '#E3ECEF' }, { k: 'Valor atual', v: 'US$ 2.818,90', c: '#E3ECEF' },
+        { k: 'PNL não realizado', v: '+US$ 295,40 (+11,71%)', c: up }, { k: 'PNL realizado', v: '+US$ 84,10', c: up },
+        { k: 'Transações', v: '6', c: '#E3ECEF' }, { k: 'Primeira compra', v: '14/03/2025', c: '#E3ECEF' }
+      ],
+      txs: [
+        { d: '24/02/2026', t: 'Compra', c: up, q: '0,0120', p: 'US$ 63.880,00', tot: 'US$ 766,56', o: 'Binance', n: '(áudio) Voltou pra região dos 63 mil, aproveitei pra baixar o médio' },
+        { d: '09/01/2026', t: 'Venda', c: dn, q: '0,0050', p: 'US$ 71.200,00', tot: 'US$ 356,00', o: 'Binance', n: 'Realizei parte do lucro perto da máxima' },
+        { d: '18/11/2025', t: 'Compra', c: up, q: '0,0150', p: 'US$ 58.900,00', tot: 'US$ 883,50', o: 'Manual', n: '—' },
+        { d: '14/03/2025', t: 'Compra', c: up, q: '0,0192', p: 'US$ 60.100,00', tot: 'US$ 1.153,92', o: 'Manual', n: 'Primeira compra, plano de longo prazo' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

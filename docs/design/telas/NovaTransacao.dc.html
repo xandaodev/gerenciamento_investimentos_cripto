@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CriptoVision — Nova transação</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B1115}
+a{color:#E3ECEF;text-decoration:none}a:hover{color:#8FD3E8}
+button{font-family:inherit;cursor:pointer}
+input:focus{outline:2px solid #8FD3E8;outline-offset:1px}
+</style>
+</helmet>
+<div style="width: 390px; height: 940px; box-sizing: border-box; background: #0B1115; color: #E3ECEF; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<a href="MobileHome.dc.html" aria-label="Fechar" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid #2A3A42; border-radius: 4px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="#E3ECEF" stroke-width="1.6"></path></svg></a>
+<h1 style="margin: 0; font-size: 17px; font-weight: 600">Nova transação</h1>
+<a href="NovaTransacao.dc.html" style="font-size: 13px; color: #8FD3E8; min-height: 44px; display: flex; align-items: center">Importar</a>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #2A3A42; border-radius: 4px; overflow: hidden" role="group" aria-label="Tipo">
+<button onClick="{{ setBuy }}" style="{{ buyStyle }}">Compra</button>
+<button onClick="{{ setSell }}" style="{{ sellStyle }}">Venda</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #8FA3AD">Ativo</span>
+<button style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 14px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; text-align: left"><span><b>BTC</b> <span style="color: #8FA3AD">Bitcoin</span></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #8FA3AD">US$ 68.420,00 ▾</span></button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center"><label for="q" style="font-size: 12px; color: #8FA3AD">{{ qLabel }}</label>
+<div style="display: flex; gap: 4px" role="group" aria-label="Informar por"><button onClick="{{ byQty }}" style="{{ qtyStyle }}">Quantidade</button><button onClick="{{ byTotal }}" style="{{ totStyle }}">Valor total</button></div></div>
+<input id="q" type="number" value="{{ qVal }}" onChange="{{ setQ }}" style="min-height: 52px; padding: 0 14px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 20px">
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="pr" style="font-size: 12px; color: #8FA3AD">Preço unitário (US$)</label><input id="pr" type="number" value="68420" style="min-height: 48px; padding: 0 12px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 15px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="tx" style="font-size: 12px; color: #8FA3AD">Taxa (US$)</label><input id="tx" type="number" value="0.68" style="min-height: 48px; padding: 0 12px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 15px"></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="dt" style="font-size: 12px; color: #8FA3AD">Data e hora</label><input id="dt" type="datetime-local" value="2026-11-27T10:42" style="min-height: 48px; padding: 0 10px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color-scheme: dark"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="co" style="font-size: 12px; color: #8FA3AD">Corretora</label><input id="co" type="text" value="Binance" style="min-height: 48px; padding: 0 12px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-size: 15px"></div>
+</div>
+
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+<div style="display: flex; justify-content: space-between"><span style="color: #8FA3AD">Total</span><span style="font-family: 'IBM Plex Mono', monospace">{{ total }}</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8FA3AD">Quantidade</span><span style="font-family: 'IBM Plex Mono', monospace">{{ qty }} BTC</span></div>
+<div style="display: flex; justify-content: space-between"><span style="color: #8FA3AD">{{ effLabel }}</span><span style="font-family: 'IBM Plex Mono', monospace; color: #8FD3E8">{{ eff }}</span></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center"><label for="nota" style="font-size: 12px; color: #8FA3AD">Diário · por que você fez essa operação?</label><span style="font-size: 11px; color: #7F939C">opcional</span></div>
+<div style="display: flex; gap: 8px; align-items: stretch">
+<textarea id="nota" rows="3" placeholder="Escreva ou toque no microfone e fale" style="flex: 1 1 auto; min-height: 76px; padding: 10px 12px; background: #111A1F; border: 1px solid #2A3A42; border-radius: 4px; color: #E3ECEF; font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; resize: none" value="{{ note }}" onChange="{{ noop }}"></textarea>
+<button onClick="{{ mic }}" aria-label="{{ micLabel }}" style="{{ micStyle }}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M4 9a6 6 0 0 0 12 0M10 15v3" fill="none" stroke="currentColor" stroke-width="1.6"></path></svg></button>
+</div>
+<sc-if value="{{ recording }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #F38D84"><span style="width: 8px; height: 8px; border-radius: 50%; background: #F38D84"></span>Gravando 0:07 · toque no microfone para parar e transcrever</span></sc-if>
+</div>
+<div style="flex: 1 1 auto"></div>
+<button style="min-height: 52px; background: #8FD3E8; color: #08202A; border: 0; border-radius: 4px; font-size: 15px; font-weight: 600">{{ cta }}</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":940}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { side: 'buy', by: 'total', q: 500, rec: 'idle' }; }
+  renderVals() {
+    const s = this.state, price = 68420, fee = 0.68, hq = 0.0412, havg = 61250;
+    const usd = (v, d) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD', minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2 }).format(v);
+    const q = Number(s.q) || 0, qty = s.by === 'qty' ? q : q / price, tot = qty * price;
+    const buy = s.side === 'buy';
+    const navg = (hq * havg + tot + fee) / (hq + qty), real = (price - havg) * Math.min(qty, hq) - fee;
+    const side = (on, col) => 'min-height: 44px; border: 0; background: ' + (on ? col : 'transparent') + '; color: ' + (on ? '#08202A' : '#8FA3AD') + '; font-weight: 600';
+    const small = (on) => 'min-height: 32px; padding: 0 10px; border-radius: 3px; border: 1px solid ' + (on ? '#8FD3E8' : '#2A3A42') + '; background: transparent; color: ' + (on ? '#8FD3E8' : '#8FA3AD') + '; font-size: 12px';
+    return {
+      setBuy: () => this.setState({ side: 'buy' }), setSell: () => this.setState({ side: 'sell' }),
+      buyStyle: side(buy, '#7FDBA6'), sellStyle: side(!buy, '#F38D84'),
+      byQty: () => this.setState({ by: 'qty', q: +qty.toFixed(6) }), byTotal: () => this.setState({ by: 'total', q: +tot.toFixed(2) }),
+      qtyStyle: small(s.by === 'qty'), totStyle: small(s.by === 'total'),
+      qLabel: s.by === 'qty' ? 'Quantidade de BTC' : 'Valor total (US$)', qVal: s.q, setQ: (e) => this.setState({ q: e.target.value }),
+      total: usd(tot), qty: qty.toLocaleString('pt-BR', { maximumFractionDigits: 8 }),
+      effLabel: buy ? 'Seu preço médio vai para' : 'Lucro realizado nesta venda',
+      eff: buy ? usd(navg) + ' (era ' + usd(havg) + ')' : (real >= 0 ? '+' : '−') + usd(Math.abs(real)),
+      recording: s.rec === 'on', noop: () => {},
+      note: s.rec === 'done' ? 'Comprei porque o BTC voltou para a região dos 67 mil, que já segurou duas quedas. Quero baixar meu preço médio antes do fim do ano.' : '',
+      mic: () => this.setState({ rec: s.rec === 'on' ? 'done' : 'on' }), micLabel: s.rec === 'on' ? 'Parar gravação e transcrever' : 'Gravar áudio para transcrever',
+      micStyle: 'width: 48px; flex: 0 0 48px; border-radius: 4px; display: flex; align-items: center; justify-content: center; border: 1px solid ' + (s.rec === 'on' ? '#F38D84' : '#2A3A42') + '; background: ' + (s.rec === 'on' ? '#2A1517' : '#111A1F') + '; color: ' + (s.rec === 'on' ? '#F38D84' : '#8FD3E8'),
+      cta: buy ? 'Registrar compra' : 'Registrar venda'
+    };
+  }
+}
+</script>
+</body>
+</html>

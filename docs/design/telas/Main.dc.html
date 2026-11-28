@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>CriptoVision — Visão geral</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B1115}
+a{color:#E3ECEF;text-decoration:none}a:hover{color:#8FD3E8}
+table{border-collapse:collapse}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0B1115; color: #E3ECEF; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding: 14px 32px; border-bottom: 1px solid #1E2A31">
+<a href="Main.dc.html" style="display: flex; align-items: baseline; gap: 2px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">cripto<span style="font-family: 'IBM Plex Mono', monospace; color: #8FD3E8">vision</span></a>
+<nav style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
+<a href="Main.dc.html" style="padding: 8px 12px; border-bottom: 2px solid #8FD3E8">Visão geral</a>
+<a href="Ativos.dc.html" style="padding: 8px 12px; color: #8FA3AD">Ativos</a>
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Transações</a>
+<a href="Simulador.dc.html" style="padding: 8px 12px; color: #8FA3AD">Simulações</a>
+<a href="Alocacao.dc.html" style="padding: 8px 12px; color: #8FA3AD">Alocação</a>
+<a href="Alertas.dc.html" style="padding: 8px 12px; color: #8FA3AD">Alertas</a>
+<a href="Main.dc.html" style="padding: 8px 12px; color: #8FA3AD">Imposto de Renda</a>
+</nav>
+<button onClick="{{ toggleHide }}" aria-label="{{ hideLabel }}" title="Modo privacidade" style="{{ eyeStyle }}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" fill="none" stroke="currentColor" stroke-width="1.5"></path><circle cx="9" cy="9" r="2.3" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M3 15 15 3" stroke="currentColor" stroke-width="1.5" opacity="{{ slash }}"></path></svg></button>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8FA3AD; white-space: nowrap" title="Cotação do dólar comercial">US$ 1 = <span style="color: #E3ECEF">R$ {{ rate }}</span> <span style="color: #7FDBA6">+0,32%</span></span>
+<div style="display: flex; border: 1px solid #2A3A42; border-radius: 4px; overflow: hidden" role="group" aria-label="Moeda de exibição">
+<button onClick="{{ setBRL }}" style="{{ brlStyle }}">BRL</button>
+<button onClick="{{ setUSD }}" style="{{ usdStyle }}">USD</button>
+</div>
+<a href="NovaTransacao.dc.html" style="display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; background: #8FD3E8; color: #08202A; font-weight: 600; border-radius: 4px"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="#08202A" stroke-width="2"></path></svg>Nova transação</a>
+<button aria-label="Conta" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid #2A3A42; background: #142026; color: #E3ECEF; font-size: 13px">AV</button>
+</header>
+
+<main style="max-width: 1376px; margin: 0 auto; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 20px">
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 640px; min-width: 0; background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #8FA3AD; text-transform: uppercase; letter-spacing: 0.08em">Patrimônio em cripto</span>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 44px; font-weight: 500; letter-spacing: -0.02em">{{ total }}</span>
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; color: {{ dayColor }}">{{ dayAbs }} ({{ dayPct }}) <span style="color: #8FA3AD; font-family: 'IBM Plex Sans', sans-serif">nas últimas 24h</span></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; min-width: 420px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #8FA3AD">Total investido</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 17px">{{ invested }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #8FA3AD">PNL não realizado</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 17px; color: {{ unrColor }}">{{ unrealized }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; color: #8FA3AD">PNL total (histórico)</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 17px; color: {{ allColor }}">{{ allTime }}</span></div>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="font-size: 13px; color: #8FA3AD">Evolução do patrimônio</span>
+<div style="display: flex; gap: 2px" role="group" aria-label="Período">
+<sc-for list="{{ periods }}" as="p" hint-placeholder-count="5"><button onClick="{{ p.pick }}" style="{{ p.style }}">{{ p.label }}</button></sc-for>
+</div>
+</div>
+<svg viewBox="0 0 800 180" preserveAspectRatio="none" style="width: 100%; height: 180px; display: block" role="img" aria-label="Evolução da carteira comparada com CDI, Ibovespa e Bitcoin">
+<path d="M0 45H800M0 90H800M0 135H800" stroke="#1E2A31" stroke-width="1"></path>
+<path d="{{ area }}" fill="#8FD3E8" fill-opacity="0.08"></path>
+<sc-for list="{{ benchLines }}" as="b" hint-placeholder-count="3"><path d="{{ b.d }}" fill="none" stroke="{{ b.color }}" stroke-width="1.5" stroke-dasharray="{{ b.dash }}" vector-effect="non-scaling-stroke"></path></sc-for>
+<path d="{{ line }}" fill="none" stroke="#8FD3E8" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="font-size: 12px; color: #8FA3AD">Comparar com</span>
+<sc-for list="{{ bench }}" as="b" hint-placeholder-count="3"><button onClick="{{ b.toggle }}" aria-pressed="{{ b.on }}" style="{{ b.style }}"><span style="{{ b.swatch }}"></span>{{ b.label }} <span style="font-family: 'IBM Plex Mono', monospace">{{ b.ret }}</span></button></sc-for>
+<span style="margin-left: auto; font-size: 13px">Carteira <span style="font-family: 'IBM Plex Mono', monospace; color: #8FD3E8">{{ cartRet }}</span> <span style="color: #8FA3AD">no período</span></span>
+</div>
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<sc-for list="{{ charts }}" as="c" hint-placeholder-count="2">
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<div style="display: flex; gap: 8px; align-items: baseline"><span style="font-weight: 600">{{ c.pair }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #8FA3AD; border: 1px solid #2A3A42; padding: 1px 6px; border-radius: 3px">{{ c.tf }}</span></div>
+<button aria-label="Configurar gráfico" style="width: 32px; height: 32px; background: transparent; border: 1px solid #2A3A42; border-radius: 4px; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h10M2 10h10" stroke="#8FA3AD" stroke-width="1.5"></path><circle cx="5" cy="4" r="1.8" fill="#111A1F" stroke="#8FA3AD" stroke-width="1.5"></circle><circle cx="9" cy="10" r="1.8" fill="#111A1F" stroke="#8FA3AD" stroke-width="1.5"></circle></svg></button>
+</div>
+<div style="display: flex; gap: 10px; align-items: baseline"><span style="font-family: 'IBM Plex Mono', monospace; font-size: 20px">{{ c.price }}</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: {{ c.color }}">{{ c.chg }}</span></div>
+<div style="display: flex; gap: 2px; height: 112px; align-items: stretch">
+<sc-for list="{{ c.candles }}" as="k" hint-placeholder-count="36">
+<div style="position: relative; flex: 1 1 0"><div style="{{ k.wick }}"></div><div style="{{ k.body }}"></div></div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 640px; min-width: 0; background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #1E2A31">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Seus ativos</h2>
+<a href="Ativos.dc.html" style="font-size: 13px; color: #8FD3E8">Ver detalhes →</a>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 720px; font-size: 13px">
+<thead><tr style="color: #8FA3AD; text-align: right">
+<th style="text-align: left; font-weight: 500; padding: 10px 20px">Ativo</th><th style="font-weight: 500; padding: 10px 12px">Quantidade</th><th style="font-weight: 500; padding: 10px 12px">Preço médio</th><th style="font-weight: 500; padding: 10px 12px">Preço atual</th><th style="font-weight: 500; padding: 10px 12px">24h</th><th style="font-weight: 500; padding: 10px 12px">Valor</th><th style="font-weight: 500; padding: 10px 20px">PNL</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ assets }}" as="a" hint-placeholder-count="4">
+<tr style="border-top: 1px solid #1E2A31; text-align: right; font-family: 'IBM Plex Mono', monospace">
+<td style="text-align: left; padding: 14px 20px; font-family: 'IBM Plex Sans', sans-serif"><div style="display: flex; flex-direction: column; gap: 6px"><span><b style="font-weight: 600">{{ a.sym }}</b> <span style="color: #8FA3AD">{{ a.name }}</span></span><div style="height: 3px; width: 120px; background: #1E2A31"><div style="{{ a.bar }}"></div></div></div></td>
+<td style="padding: 14px 12px">{{ a.qty }}</td>
+<td style="padding: 14px 12px">{{ a.avg }}</td>
+<td style="padding: 14px 12px">{{ a.price }}</td>
+<td style="padding: 14px 12px; color: {{ a.chColor }}">{{ a.ch }}</td>
+<td style="padding: 14px 12px">{{ a.value }}</td>
+<td style="padding: 14px 20px; color: {{ a.pnlColor }}">{{ a.pnl }}<br><span style="font-size: 12px">{{ a.pnlPct }}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<a href="Simulador.dc.html" style="display: flex; flex-direction: column; gap: 8px; background: #0F1E25; border: 1px solid #23404C; border-radius: 4px; padding: 18px">
+<span style="font-size: 12px; color: #8FD3E8; text-transform: uppercase; letter-spacing: 0.08em">Simular</span>
+<span style="font-size: 16px; font-weight: 500">E se o BTC chegar a quanto?</span>
+<span style="font-size: 13px; color: #8FA3AD">Lucro em um preço-alvo, perda em uma queda, ou como uma nova compra muda seu preço médio.</span>
+</a>
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between"><span style="font-weight: 600">Alertas ativos</span><a href="Alertas.dc.html" style="font-size: 13px; color: #8FD3E8">Gerenciar</a></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>BTC acima de</span><span style="font-family: 'IBM Plex Mono', monospace">{{ alert1 }}</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>ETH volta ao seu preço médio</span><span style="font-family: 'IBM Plex Mono', monospace">{{ alert2 }}</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span>LINK cai mais de 8% em 24h</span><span style="font-family: 'IBM Plex Mono', monospace; color: #8FA3AD">variação</span></div>
+</div>
+<a href="Alocacao.dc.html" style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between"><span style="font-weight: 600">Alocação vs alvo</span><span style="font-size: 13px; color: #8FD3E8">Rebalancear →</span></div>
+<div style="display: flex; height: 8px; gap: 2px"><div style="flex: 33.1 1 0; background: #8FD3E8"></div><div style="flex: 29.8 1 0; background: #5E9DB0"></div><div style="flex: 27.5 1 0; background: #3E6B7A"></div><div style="flex: 9.6 1 0; background: #2A3A42"></div></div>
+<span style="font-size: 13px; color: #8FA3AD">2 ativos fora do alvo · maior desvio: LINK <span style="font-family: 'IBM Plex Mono', monospace; color: #F2B880">+7,5 p.p.</span></span>
+</a>
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between"><span style="font-weight: 600">Meta: [NOME DA META]</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #8FA3AD">{{ goalPct }}</span></div>
+<div style="height: 6px; background: #1E2A31"><div style="{{ goalBar }}"></div></div>
+<span style="font-size: 13px; color: #8FA3AD">{{ total }} de {{ goal }}</span>
+</div>
+<div style="background: #111A1F; border: 1px solid #1E2A31; border-radius: 4px; padding: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 600">Imposto de Renda</span><span style="font-size: 13px; color: #8FA3AD">Vendas em novembro: {{ sales }}</span></div>
+<a href="Main.dc.html" style="font-size: 13px; padding: 8px 12px; border: 1px solid #2A3A42; border-radius: 4px">Relatório</a>
+</div>
+</div>
+</section>
+<p style="margin: 0; font-size: 12px; color: #7F939C">Valores de exemplo. Cotações atualizadas há 4 s</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { cur: 'BRL', period: '30D', hide: false, bench: { cdi: true, ibov: true, btc: false } }; }
+  rnd(seed) { let s = seed; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+  renderVals() {
+    const rate = 5.40, cur = this.state.cur, k = cur === 'BRL' ? rate : 1;
+    const hide = this.state.hide;
+    const money = (v, d) => hide ? '••••••' : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cur, minimumFractionDigits: d ?? 2, maximumFractionDigits: d ?? 2 }).format(v * k);
+    const sgn = (v) => (v >= 0 ? '+' : '−');
+    const sm = (v) => hide ? '••••••' : sgn(v) + money(Math.abs(v));
+    const pc = (v) => sgn(v) + Math.abs(v).toFixed(2).replace('.', ',') + '%';
+    const up = '#7FDBA6', dn = '#F38D84';
+    const raw = [
+      { sym: 'BTC', name: 'Bitcoin', qty: 0.0412, avg: 61250, price: 68420, ch: 2.31 },
+      { sym: 'ETH', name: 'Ethereum', qty: 0.85, avg: 3120, price: 2985, ch: -1.42 },
+      { sym: 'LINK', name: 'Chainlink', qty: 142.5, avg: 13.8, price: 16.42, ch: 4.87 },
+      { sym: 'USDT', name: 'Tether', qty: 820, avg: 1, price: 1, ch: 0.01 }
+    ];
+    let total = 0, inv = 0, day = 0;
+    raw.forEach((a) => { const v = a.qty * a.price; total += v; inv += a.qty * a.avg; day += v - v / (1 + a.ch / 100); });
+    const unr = total - inv, realized = 312.4, all = unr + realized;
+    const assets = raw.map((a) => {
+      const v = a.qty * a.price, pnl = (a.price - a.avg) * a.qty;
+      return {
+        sym: a.sym, name: a.name, qty: hide ? '•••' : a.qty.toLocaleString('pt-BR', { maximumFractionDigits: 6 }),
+        avg: money(a.avg, a.avg < 50 ? 4 : 2), price: money(a.price, a.price < 50 ? 4 : 2),
+        ch: pc(a.ch), chColor: a.ch >= 0 ? up : dn, value: money(v),
+        pnl: a.sym === 'USDT' ? '—' : sm(pnl), pnlPct: a.sym === 'USDT' ? '' : pc((a.price / a.avg - 1) * 100),
+        pnlColor: pnl >= 0 ? up : dn,
+        bar: 'height: 3px; background: #8FD3E8; width: ' + (v / total * 100).toFixed(1) + '%'
+      };
+    });
+    const per = ['24H', '7D', '30D', '1A', 'Tudo'];
+    const seed = { '24H': 3, '7D': 11, '30D': 29, '1A': 47, 'Tudo': 83 }[this.state.period];
+    const RET = { '24H': [1.6, 0.04, 0.3, 2.3], '7D': [4.2, 0.25, -0.8, 5.1], '30D': [9.8, 1.0, 2.1, 12.4], '1A': [31.5, 11.2, 8.4, 44.0], 'Tudo': [38.2, 16.1, 12.5, 52.3] }[this.state.period];
+    const sc = 95 / Math.max(...RET.map(Math.abs));
+    const series = (ret, noise, sd) => { const rr = this.rnd(sd), n = 48, out = [];
+      for (let i = 0; i < n; i++) { const t = i / (n - 1), y = 140 - ret * sc * t + (i && i < n - 1 ? (rr() - 0.5) * noise * Math.sin(Math.PI * t) : 0); out.push((i ? 'L' : 'M') + (t * 800).toFixed(1) + ' ' + Math.max(6, Math.min(176, y)).toFixed(1)); }
+      return out.join(''); };
+    const line = series(RET[0], 40, seed);
+    const BD = [['cdi', 'CDI', '#C9D3D7', '2 4', 1], ['ibov', 'Ibovespa', '#F2B880', '7 4', 2], ['btc', 'BTC', '#7F939C', '1 3', 3]];
+    const bench = BD.map(([id, label, color, dash, idx]) => { const on = this.state.bench[id];
+      return { label, on, ret: pc(RET[idx]), toggle: () => this.setState({ bench: Object.assign({}, this.state.bench, { [id]: !on }) }),
+        style: 'display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 3px; border: 1px solid ' + (on ? '#3E5560' : '#1E2A31') + '; background: ' + (on ? '#142026' : 'transparent') + '; color: ' + (on ? '#E3ECEF' : '#7F939C') + '; font-size: 12px',
+        swatch: 'width: 14px; height: 0; border-top: 2px ' + (dash === '1 3' ? 'dotted' : 'dashed') + ' ' + color }; });
+    const benchLines = BD.filter(([id]) => this.state.bench[id]).map(([id, l, color, dash, idx]) => ({ d: series(RET[idx], idx === 1 ? 4 : 26, seed + idx * 7), color, dash }));
+    const btn = (on) => 'min-height: 32px; padding: 0 12px; border: 1px solid ' + (on ? '#8FD3E8' : '#2A3A42') + '; background: ' + (on ? '#8FD3E8' : 'transparent') + '; color: ' + (on ? '#08202A' : '#8FA3AD') + '; font-family: IBM Plex Mono, monospace; font-size: 12px; border-radius: 3px';
+    const seg = (on) => 'min-height: 36px; padding: 0 14px; border: 0; background: ' + (on ? '#2A3A42' : 'transparent') + '; color: ' + (on ? '#E3ECEF' : '#8FA3AD') + '; font-family: IBM Plex Mono, monospace; font-size: 12px';
+    const candles = (sd, base) => {
+      const rr = this.rnd(sd); let o = 60; const out = [];
+      for (let i = 0; i < 36; i++) {
+        const c = Math.max(12, Math.min(100, o + (rr() - 0.47) * 16));
+        const hi = Math.max(o, c) + rr() * 6, lo = Math.min(o, c) - rr() * 6;
+        const col = c >= o ? up : dn;
+        out.push({
+          wick: 'position: absolute; left: 50%; width: 1px; background: ' + col + '; top: ' + (112 - hi) + 'px; height: ' + (hi - lo) + 'px',
+          body: 'position: absolute; left: 0; right: 0; background: ' + col + '; top: ' + (112 - Math.max(o, c)) + 'px; height: ' + Math.max(1.5, Math.abs(c - o)) + 'px'
+        });
+        o = c;
+      }
+      return out;
+    };
+    const goal = 50000 / rate;
+    return {
+      total: money(total), invested: money(inv), unrealized: sm(unr), unrColor: unr >= 0 ? up : dn,
+      allTime: sm(all), allColor: all >= 0 ? up : dn,
+      dayAbs: sm(day), dayPct: pc(day / (total - day) * 100), dayColor: day >= 0 ? up : dn,
+      setBRL: () => this.setState({ cur: 'BRL' }), setUSD: () => this.setState({ cur: 'USD' }),
+      brlStyle: seg(cur === 'BRL'), usdStyle: seg(cur === 'USD'),
+      periods: per.map((p) => ({ label: p, style: btn(p === this.state.period), pick: () => this.setState({ period: p }) })),
+      line, area: line + 'L800 180L0 180Z', bench, benchLines, cartRet: pc(RET[0]),
+      hide, toggleHide: () => this.setState({ hide: !hide }), slash: hide ? 1 : 0, hideLabel: hide ? 'Mostrar valores' : 'Ocultar valores',
+      eyeStyle: 'width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid ' + (hide ? '#8FD3E8' : '#2A3A42') + '; background: ' + (hide ? '#0F1E25' : 'transparent') + '; color: ' + (hide ? '#8FD3E8' : '#8FA3AD'),
+      charts: [
+        { pair: 'BTC/USDT', tf: '1h', price: money(68420), chg: '+2,31%', color: up, candles: candles(7) },
+        { pair: 'LINK/USDT', tf: '4h', price: money(16.42, 4), chg: '+4,87%', color: up, candles: candles(19) }
+      ],
+      assets, alert1: money(72000), alert2: money(3120),
+      goal: money(goal), goalPct: (total / goal * 100).toFixed(0) + '%',
+      goalBar: 'height: 6px; background: #8FD3E8; width: ' + Math.min(100, total / goal * 100).toFixed(1) + '%',
+      sales: money(0), rate: rate.toFixed(2).replace('.', ',')
+    };
+  }
+}
+</script>
+</body>
+</html>
