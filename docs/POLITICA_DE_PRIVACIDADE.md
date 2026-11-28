@@ -105,7 +105,7 @@ Você pode excluir a sua conta a qualquer momento, pelo aplicativo (`[NOME DA OP
 
 - é **imediata e definitiva** no banco de dados: a conta e todas as transações são apagadas, e o seu login fica livre para um novo cadastro;
 - encerra todas as sessões;
-- alcança os **backups** quando eles expiram: em até 14 dias no servidor e 30 dias no armazenamento externo. Até lá, eles continuam cifrados e só seriam usados para recuperar o serviço numa falha. Se uma restauração acontecer nesse período, a conta excluída será apagada de novo;
+- alcança os **backups** quando eles expiram: em até 14 dias no servidor e 30 dias no armazenamento externo. Até lá, eles continuam cifrados e só seriam usados para recuperar o serviço numa falha. Se um backup anterior à exclusão for restaurado nesse período, a conta pode voltar com ele. `[DEFINIR como as exclusões são reaplicadas; veja as notas]`;
 - não apaga de imediato os logs técnicos, que são sobrescritos no prazo da seção 2.2.
 
 Recomendamos exportar os seus dados (seção 7) antes de excluir a conta.
@@ -148,4 +148,5 @@ Pontos que dependem de decisão do autor ou de um advogado:
 6. **Contas inativas:** hoje uma conta fica guardada enquanto existir, mesmo sem uso. Avalie excluir contas inativas depois de um prazo (por exemplo, 2 anos com aviso prévio) e, se for o caso, escreva isso na seção 2.1.
 7. **Prazos dos backups:** os 14 e os 30 dias vêm dos padrões `BACKUP_RETENCAO_DIAS` e `BACKUP_RETENCAO_REMOTA_DIAS`. Se mudar a configuração no `.env`, mude o texto também.
 8. **Frontend:** confira o armazenamento do token, os cookies, as ferramentas de análise e os nomes das opções de exportar e excluir. Publique a política num endereço fixo e coloque o link no cadastro.
-9. **Novas funcionalidades:** cada dado novo precisa entrar na tabela da seção 2, na exportação (`GET /conta/exportacao`) e na exclusão da conta. Veja o ROADMAP #29.
+9. **Restauração de backup:** hoje nada reapaga as contas excluídas depois que um backup anterior à exclusão é restaurado. Defina o processo (manual ou automático) antes de publicar e ajuste a seção 6.
+10. **Novas funcionalidades:** cada dado novo precisa entrar na tabela da seção 2, na exportação (`GET /conta/exportacao`) e na exclusão da conta. Veja o ROADMAP #29.

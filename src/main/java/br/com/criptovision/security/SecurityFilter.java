@@ -41,11 +41,13 @@ public class SecurityFilter extends OncePerRequestFilter {
             .getContext()
             .getAuthentication() == null) {
 
-            // o token só autentica se a versão dele for a atual do usuário:
-            // logout e troca de senha incrementam a versão e revogam os tokens antigos
+            // o token só autentica se a versão dele for a atual do usuário (logout e
+            // troca de senha a incrementam) e se o ID for o da mesma conta: um login
+            // liberado por uma exclusão pode pertencer agora a outra pessoa
             tokenService.validarToken(tokenJWT)
                 .flatMap(token -> repository.findByLogin(token.login())
-                    .filter(usuario -> usuario.getVersaoToken() == token.versao()))
+                    .filter(usuario -> usuario.getId() == token.conta()
+                        && usuario.getVersaoToken() == token.versao()))
                 .ifPresent(usuario -> {
                     var authentication =
                         new UsernamePasswordAuthenticationToken(

@@ -147,7 +147,7 @@ Os limites podem ser ajustados pelas propriedades `seguranca.tentativas.*`.
 Os direitos do titular da LGPD (art. 18) funcionam pela própria conta:
 
 - `GET /conta/exportacao` devolve, num arquivo JSON, todos os dados guardados sobre o usuário: o login e todas as transações, em ordem cronológica, com as datas em UTC. O hash da senha e a versão dos tokens não entram;
-- `POST /conta/exclusao` exclui a conta, de forma definitiva, depois de conferir a senha atual. Todas as transações saem junto, todos os tokens deixam de valer e o login fica livre para um novo cadastro. A exclusão não pode ser desfeita: o usuário deve exportar os dados antes, se quiser guardá-los;
+- `POST /conta/exclusao` exclui a conta, de forma definitiva, depois de conferir a senha atual. Todas as transações saem junto, todos os tokens deixam de valer e o login fica livre para um novo cadastro. Um token da conta excluída não abre a conta nova, mesmo com o login igual, porque ele carrega o ID da conta. A exclusão não pode ser desfeita: o usuário deve exportar os dados antes, se quiser guardá-los;
 - uma senha errada na exclusão responde `400`, não apaga nada e conta como falha de login, como na troca de senha;
 - os backups cifrados que ainda contêm a conta expiram em até 14 dias no servidor e 30 dias no bucket. Esse prazo é informado na política de privacidade (`docs/POLITICA_DE_PRIVACIDADE.md`, ainda em rascunho).
 

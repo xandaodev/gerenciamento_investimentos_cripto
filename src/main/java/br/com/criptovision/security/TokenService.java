@@ -20,10 +20,11 @@ import java.util.Optional;
 /**
  * Emite e valida os tokens JWT (HMAC-SHA256).
  *
- * <p>Cada token tem emissor, audiência, o login como {@code subject}, a versão dos
- * tokens do usuário e expira em 2 horas. A versão é comparada com a do banco a
- * cada requisição ({@code SecurityFilter}): logout e troca de senha a incrementam
- * e revogam todos os tokens anteriores.
+ * <p>Cada token tem emissor, audiência, o login como {@code subject}, o ID da conta,
+ * a versão dos tokens do usuário e expira em 2 horas. O ID e a versão são comparados
+ * com os do banco a cada requisição ({@code SecurityFilter}): logout e troca de senha
+ * incrementam a versão e revogam todos os tokens anteriores, e o ID impede que o
+ * token de uma conta excluída abra uma conta nova com o mesmo login.
  */
 @Service
 public class TokenService {
@@ -31,6 +32,7 @@ public class TokenService {
     static final String EMISSOR = "CriptoVision API";
     static final String AUDIENCIA = "criptovision-api";
     static final String CLAIM_VERSAO = "versao";
+    static final String CLAIM_CONTA = "conta";
     static final Duration VALIDADE = Duration.ofHours(2);
 
     // o HMAC-SHA256 exige uma chave de ao menos 256 bits (RFC 7518, seção 3.2)
@@ -54,11 +56,18 @@ public class TokenService {
         this.verificador = ((JWTVerifier.BaseVerification) JWT.require(algoritmo)
             .withIssuer(EMISSOR)
             .withAudience(AUDIENCIA)
-            .withClaimPresence(CLAIM_VERSAO))
+            .withClaimPresence(CLAIM_VERSAO)
+            .withClaimPresence(CLAIM_CONTA))
             .build(clock);
     }
 
     public String gerarToken(Usuario usuario) {
+        if (usuario.getId() == null) {
+            throw new IllegalStateException(
+                "Só um usuário já gravado pode receber um token."
+            );
+        }
+
         Instant agora = clock.instant();
 
         try {
@@ -66,6 +75,7 @@ public class TokenService {
                 .withIssuer(EMISSOR)
                 .withAudience(AUDIENCIA)
                 .withSubject(usuario.getLogin())
+                .withClaim(CLAIM_CONTA, usuario.getId())
                 .withClaim(CLAIM_VERSAO, usuario.getVersaoToken())
                 .withIssuedAt(agora)
                 .withExpiresAt(agora.plus(VALIDADE))
@@ -76,20 +86,22 @@ public class TokenService {
     }
 
     /**
-     * Confere assinatura, emissor, audiência, expiração e a presença da versão.
-     * A comparação da versão com a do banco fica no {@code SecurityFilter}.
+     * Confere assinatura, emissor, audiência, expiração e a presença da conta e da
+     * versão. A comparação das duas com o banco fica no {@code SecurityFilter}.
      */
     public Optional<TokenValido> validarToken(String token) {
         try {
             DecodedJWT decodificado = verificador.verify(token);
             String login = decodificado.getSubject();
+            Claim conta = decodificado.getClaim(CLAIM_CONTA);
             Claim versao = decodificado.getClaim(CLAIM_VERSAO);
 
-            if (login == null || login.isBlank() || versao.asLong() == null) {
+            if (login == null || login.isBlank()
+                || conta.asLong() == null || versao.asLong() == null) {
                 return Optional.empty();
             }
 
-            return Optional.of(new TokenValido(login, versao.asLong()));
+            return Optional.of(new TokenValido(login, conta.asLong(), versao.asLong()));
         } catch (JWTVerificationException ex) {
             return Optional.empty();
         }
@@ -113,7 +125,7 @@ public class TokenService {
         }
     }
 
-    /** Login e versão de um token com assinatura e prazo válidos. */
-    public record TokenValido(String login, long versao) {
+    /** Login, ID da conta e versão de um token com assinatura e prazo válidos. */
+    public record TokenValido(String login, long conta, long versao) {
     }
 }

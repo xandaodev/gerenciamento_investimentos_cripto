@@ -303,6 +303,8 @@ gpg --decrypt criptovision-AAAAMMDDTHHMMSSZ.sql.gz.gpg | gunzip > backup.sql
 
 A restauração substitui todos os dados do banco. Antes de restaurar, o serviço faz um backup do estado atual.
 
+> **Atenção:** contas excluídas depois da data do backup **voltam** com a restauração, e nada as apaga de novo automaticamente. Se houver exclusões nesse período, elas precisam ser refeitas.
+
 ```bash
 docker compose stop api
 docker compose exec backup backup listar
