@@ -86,6 +86,17 @@ Mais detalhes em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/BUSINES
 
 ## 📋 Como Executar e Testar
 
+O repositório é um monorepo:
+
+| Pasta | Conteúdo |
+|---|---|
+| `backend/` | A API Spring Boot (Maven, `Dockerfile` da API) |
+| `backup/` | Serviço de backup do MySQL |
+| `scripts/` | Teste de fumaça da stack do Compose |
+| `docs/` | Arquitetura, regras de negócio, roadmap e design |
+
+O `docker-compose.yml`, o `Caddyfile` e o `.env` ficam na raiz, e os comandos do Compose rodam nela. Os comandos do Maven rodam dentro de `backend/`.
+
 ### Variáveis de ambiente
 
 A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.example`](.env.example) serve de modelo:
@@ -111,7 +122,7 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
 ### Com Docker (desenvolvimento)
 
 1.  Copie `.env.example` para `.env` e preencha os valores, incluindo `MYSQL_ROOT_PASSWORD`. Use em `DB_USER` um usuário diferente de `root`, pois a imagem do MySQL não aceita `root` como usuário adicional. Deixe `DOMINIO` vazio.
-2.  Suba os containers. O `Dockerfile` compila a API dentro do Docker, então não é preciso ter Java na máquina. O primeiro build baixa as dependências e leva alguns minutos; os seguintes reaproveitam o cache:
+2.  Suba os containers. O `backend/Dockerfile` compila a API dentro do Docker, então não é preciso ter Java na máquina. O primeiro build baixa as dependências e leva alguns minutos; os seguintes reaproveitam o cache:
     ```bash
     docker compose up --build
     ```
@@ -127,8 +138,9 @@ Para produção, com HTTPS, veja [Deploy em produção](#-deploy-em-produção-v
 
 1.  **Pré-requisitos:** JDK 25 e um MySQL rodando em `localhost:3306` com um banco chamado `criptovision`.
 2.  Exporte `DB_USER`, `DB_PASSWORD` e `JWT_SECRET` no terminal (o Spring não lê o arquivo `.env` automaticamente).
-3.  Na raiz do projeto, rode:
+3.  Na pasta `backend/`, rode:
     ```bash
+    cd backend
     ./mvnw spring-boot:run
     ```
     No Windows, use `.\mvnw.cmd spring-boot:run`.
@@ -143,6 +155,7 @@ Crie uma conta em `/auth/register`, faça login em `/auth/login` e clique em **A
 ### Testes
 
 ```bash
+cd backend
 ./mvnw clean test     # testes de unidade e HTTP, com H2 em memória
 ./mvnw clean verify   # também roda os testes de integração contra um MySQL 8 real
 ```
@@ -235,7 +248,7 @@ git pull
 docker compose up -d --build
 ```
 
-O build reaproveita a camada das dependências quando o `pom.xml` não mudou. Ao trocar o container, o Docker manda um SIGTERM e espera até 40 segundos: a API termina as requisições em andamento antes de sair (graceful shutdown).
+O build reaproveita a camada das dependências quando o `backend/pom.xml` não mudou. Ao trocar o container, o Docker manda um SIGTERM e espera até 40 segundos: a API termina as requisições em andamento antes de sair (graceful shutdown).
 
 ### Se o certificado não for emitido
 

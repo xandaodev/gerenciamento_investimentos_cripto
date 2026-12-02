@@ -3,7 +3,7 @@
 # num projeto isolado (nomes, portas e volumes próprios, com um .env gerado na
 # hora) e confere o que a produção depende:
 #
-#   - a imagem constrói pelo Dockerfile do projeto, sem Java na máquina;
+#   - a imagem constrói pelo backend/Dockerfile, sem Java na máquina;
 #   - a API só sobe depois do MySQL ficar saudável (nenhum reinício na subida);
 #   - os dois containers ficam "healthy", e /saude responde UP;
 #   - a API roda sem root e não consegue alterar os próprios arquivos;

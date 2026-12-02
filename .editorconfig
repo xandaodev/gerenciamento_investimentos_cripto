@@ -14,7 +14,7 @@ indent_size = 4
 indent_style = space
 indent_size = 4
 
-[*.{yml,yaml,json}]
+[*.{yml,yaml,json,ts,tsx,js,jsx,mjs,cjs,css,html}]
 indent_style = space
 indent_size = 2
 

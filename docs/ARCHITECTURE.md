@@ -396,7 +396,7 @@ O CriptoVision utiliza MySQL e Spring Data JPA.
 O schema é versionado com Flyway. As migrations ficam em:
 
 ```text
-src/main/resources/db/migration
+backend/src/main/resources/db/migration
 ```
 
 Migrations atuais:
@@ -1040,15 +1040,19 @@ Uma falha de cotação não derruba o resumo: os demais ativos continuam sendo c
 
 ## 12. Docker
 
-O projeto possui:
+O repositório é um monorepo. A API fica em `backend/`, e a orquestração, na raiz:
 
 ```text
-Dockerfile
-.dockerignore
+backend/Dockerfile
+backend/.dockerignore
 docker-compose.yml
 Caddyfile
+backup/Dockerfile
+backup/backup.sh
 scripts/testar-stack.sh
 ```
+
+O `docker-compose.yml` fixa o nome do projeto (`name: gerenciamento_investimentos_cripto`). O Compose prefixa os volumes com esse nome, então o volume do MySQL é o mesmo em qualquer pasta onde o repositório estiver. Sem o nome fixo, ele viria da pasta, e um clone em outra pasta criaria um volume novo e vazio.
 
 O Docker Compose define:
 
@@ -1135,8 +1139,6 @@ Limitações atuais:
 
 O `BackupMysqlIT` cobre o serviço com containers de verdade: um MySQL que exige TLS, com as migrations do Flyway, e um bucket S3 servido pelo `rclone serve s3`.
 
-O Dockerfile usa a imagem `eclipse-temurin:25-jdk-alpine` e espera que o JAR já tenha sido gerado em `target/`.
-
 O ambiente utiliza um arquivo `.env`, ignorado pelo Git, para fornecer `MYSQL_ROOT_PASSWORD`, `DB_USER`, `DB_PASSWORD` e `JWT_SECRET`, além de `CORS_ALLOWED_ORIGINS` e `DOMINIO` em produção e das variáveis opcionais `BINANCE_API_BASE_URL`, `COTACOES_*` e `API_LIMITE_MEMORIA`. O arquivo `.env.example` serve de modelo. Dentro da rede do Compose, a API acessa o banco pelo hostname `db` e pela porta interna `3306`.
 
 Fluxo atual:
@@ -1155,7 +1157,7 @@ Flyway aplica as migrations pendentes → a API fica healthy
 
 ### Imagem da API
 
-O `Dockerfile` tem dois estágios:
+O `backend/Dockerfile` tem dois estágios:
 
 * **build** (`eclipse-temurin:25-jdk-alpine`): copia primeiro o `pom.xml` e o Maven Wrapper e baixa as dependências (`dependency:go-offline`). Essa camada fica em cache enquanto o `pom.xml` não muda. Depois copia `src/main`, gera o JAR sem compilar os testes (o CI já os rodou) e o separa em camadas (`jarmode=tools extract --layers --launcher`). Não é preciso Java nem Maven na máquina, nem na VPS;
 * **runtime** (`eclipse-temurin:25-jre-alpine`): só o JRE e as quatro camadas do JAR, da que muda menos (dependências) para a que muda mais (aplicação). Uma nova versão só troca a camada pequena da aplicação.
@@ -1167,7 +1169,7 @@ Na execução:
 * `-XX:MaxRAMPercentage=75` limita o heap a 75% da memória do container (`mem_limit`, `API_LIMITE_MEMORIA`, padrão `1g`), deixando o resto para metaspace, threads e buffers. `-XX:+ExitOnOutOfMemoryError` encerra a JVM num `OutOfMemoryError`, e o `restart: always` a reinicia em vez de ela seguir num estado ruim;
 * o `HEALTHCHECK` consulta `/actuator/health` na porta de gerenciamento, dentro do container (`wget` do Alpine). Como o health inclui o banco, o container fica `unhealthy` quando o MySQL não responde.
 
-O `.dockerignore` é uma lista de permissão: o build só recebe o `pom.xml`, o Maven Wrapper e `src/main`. O `.env`, o `.git` e o `target` nunca entram no contexto do build.
+O contexto do build é a pasta `backend/`, e o `backend/.dockerignore` é uma lista de permissão: o build só recebe o `pom.xml`, o Maven Wrapper e `src/main`. O `.env`, o `.git` e o `target` nunca entram no contexto do build.
 
 O MySQL tem um healthcheck (`mysqladmin ping` por TCP). Na primeira subida, a imagem do MySQL inicializa o volume com um servidor temporário sem rede, que não passa nesse teste. Por isso a API e o backup esperam o banco com `depends_on: condition: service_healthy`. Antes, a API subia antes do MySQL aceitar conexões, falhava e só funcionava depois de o Docker reiniciá-la. O Caddy continua dependendo só da API ter iniciado: se ela ficar `unhealthy`, o HTTPS segue no ar.
 
@@ -1261,9 +1263,10 @@ Principais grupos:
     * a exportação: todas as transações em ordem, com datas em UTC, sem dados de outra conta nem segredos, como arquivo para download;
     * a exclusão: conta e transações apagadas, a outra conta intacta, o token sem valor, o login livre para novo cadastro;
     * a recusa com a senha errada ou ausente, sem apagar nada, e o bloqueio por força bruta;
-* `CadastroUsuarioHttpTest`, `PadronizacaoErrosHttpTest` e `OpenApiDocumentationTest` para o cadastro, o login, o formato dos erros e a documentação.
+* `CadastroUsuarioHttpTest`, `PadronizacaoErrosHttpTest` e `OpenApiDocumentationTest` para o cadastro, o login, o formato dos erros e a documentação;
+* `ContratoCarteiraGeralHttpTest` para o contrato lido pelo Carteira Geral, outro projeto do autor: o campo `token` do `POST /auth/login` e, no `GET /carteira/resumo`, `valorTotalCarteira` e `variacao24hCarteira` como números, `cotacoesAtualizadasEm` em ISO 8601 e `cotacoesParciais` como booleano.
 
-Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada com:
+Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada dentro de `backend/` com:
 
 ```powershell
 .\mvnw.cmd clean test
@@ -1279,12 +1282,12 @@ Os testes com sufixo `IT`, no pacote `br.com.criptovision.integracao`, rodam con
 
 Grupos atuais:
 
-* `BackupMysqlIT`, que constrói a imagem de `backup/Dockerfile` e verifica, contra um MySQL que exige TLS e um bucket S3 de teste (`rclone serve s3`): que o backup chega cifrado ao servidor e ao bucket, sem nenhum texto do banco legível; o teste de restauração num MySQL temporário; a restauração com os valores de 18 casas exatos; a exigência de `--confirmar`; a recusa de uma senha errada; a restauração a partir do bucket quando o servidor perdeu os arquivos; e a recusa de rodar sem `BACKUP_SENHA`;
+* `BackupMysqlIT`, que constrói a imagem de `backup/Dockerfile` (em `../backup`, porque o Maven roda em `backend/`) e verifica, contra um MySQL que exige TLS e um bucket S3 de teste (`rclone serve s3`): que o backup chega cifrado ao servidor e ao bucket, sem nenhum texto do banco legível; o teste de restauração num MySQL temporário; a restauração com os valores de 18 casas exatos; a exigência de `--confirmar`; a recusa de uma senha errada; a restauração a partir do bucket quando o servidor perdeu os arquivos; e a recusa de rodar sem `BACKUP_SENHA`;
 * `ConexaoSeguraMysqlIT`, que verifica que o pool da aplicação conecta com TLS num MySQL que exige transporte seguro e que uma conexão sem TLS é recusada. O container dos testes roda com `--require-secure-transport=ON`, e a aplicação conecta com `sslMode=REQUIRED` e sem `allowPublicKeyRetrieval`, como no `docker-compose.yml`;
 * `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala) e que valores no limite da validação são gravados e lidos sem perda;
 * `ConcorrenciaTransacoesMysqlIT`, que executa o mesmo cenário do `ConcorrenciaTransacoesTest` (os dois herdam de `CenarioConcorrenciaTransacoes`) sob o REPEATABLE READ do InnoDB. Só ele detecta uma leitura comum feita antes do `SELECT ... FOR UPDATE`, porque o H2 não reproduz o snapshot de leitura do MySQL.
 
-Esses testes exigem Docker e rodam na fase `verify` do Maven, pelo plugin failsafe:
+Esses testes exigem Docker e rodam na fase `verify` do Maven, pelo plugin failsafe, também dentro de `backend/`:
 
 ```powershell
 .\mvnw.cmd clean verify            # testes unitários e de integração (precisa de Docker)

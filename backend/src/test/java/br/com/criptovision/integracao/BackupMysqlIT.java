@@ -63,8 +63,11 @@ class BackupMysqlIT {
             "mkdir -p /dados/backups && exec rclone serve s3 /dados --addr :8080 --auth-key chave,segredo")
         .waitingFor(Wait.forListeningPort());
 
+    // o Maven roda em backend/, e o serviço de backup fica na raiz do repositório
+    private static final Path PASTA_DO_BACKUP = Path.of("..", "backup");
+
     private static final GenericContainer<?> BACKUP = new GenericContainer<>(
-            new ImageFromDockerfile().withFileFromPath(".", Path.of("backup")))
+            new ImageFromDockerfile().withFileFromPath(".", PASTA_DO_BACKUP))
         .withNetwork(REDE)
         .withEnv("DB_USER", "criptovision")
         .withEnv("DB_PASSWORD", SENHA_DO_BANCO)

@@ -6,6 +6,12 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# Frontend (Node, Vite e TypeScript)
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
 # Variáveis de ambiente e segredos
 .env
 .env.*
