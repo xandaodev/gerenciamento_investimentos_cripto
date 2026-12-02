@@ -1,6 +1,6 @@
 # Plano das etapas: produto usável antes da Fase 4
 
-**Situação em 2026-12-02:** correção prévia e etapa 0 mergeadas (#35, #36, #37). Etapa 1 aprovada inteira, com as decisões V a Z aceitas e merge autorizado com CI verde: 1.0 feita (backup cifrado em `Desktop\projetos\backups`, restauração conferida), 1.1 mergeada (#38), 1.2 mergeada (#39). Etapa 1 concluída. Depois dela: stack local recriada com as migrations V4 e V5 aplicadas nos dados reais e o frontend em `localhost:5173`; volumes e pastas de testes antigos apagados; histórico do Git varrido com o gitleaks (nenhum token nem chave de API); credencial local trocada. Plano detalhado da etapa 2 escrito (seção "Plano detalhado da etapa 2"), com as decisões L, M e N respondidas (N com ajuste). Nada da etapa 2 foi implementado. Próximo: o autor responde as decisões AA a AL, que surgiram no plano, e aprova a etapa 2. Decisões de A a K respondidas (H e K com ajustes). De O a U, o autor responde na etapa de cada uma.
+**Situação em 2026-12-02:** correção prévia e etapa 0 mergeadas (#35, #36, #37). Etapa 1 aprovada inteira, com as decisões V a Z aceitas e merge autorizado com CI verde: 1.0 feita (backup cifrado em `Desktop\projetos\backups`, restauração conferida), 1.1 mergeada (#38), 1.2 mergeada (#39). Etapa 1 concluída. Depois dela: stack local recriada com as migrations V4 e V5 aplicadas nos dados reais e o frontend em `localhost:5173`; volumes e pastas de testes antigos apagados; histórico do Git varrido com o gitleaks (nenhum token nem chave de API); credencial local trocada. Plano detalhado da etapa 2 escrito (seção "Plano detalhado da etapa 2"), com as decisões L, M e N (N com ajuste) e AA a AN aceitas. **Etapa 2 aprovada em 2026-12-02, no modo autônomo, com merge após CI verde**, com estas exceções: o PR da 2.2 (sessão e refresh) fica aberto para revisão do autor, sem merge, e o trabalho segue no que não depender dela; o trabalho para antes de começar a 2.2 e antes da 2.4e, para o autor trocar o modelo. Esta situação é atualizada a cada PR. Próximo: 2.1 (`feat/api-v1`). Decisões de A a K respondidas (H e K com ajustes). De O a U, o autor responde na etapa de cada uma.
 
 As Fases 1, 2 e 3 do [ROADMAP](ROADMAP.md) estão completas. Antes da Fase 4 (qualidade e escala), entram o frontend novo e 5 funcionalidades novas, nas etapas 0 a 3 abaixo. Depois delas vêm a Fase 4 (9 itens) e a Fase 5 (3 itens). O #29 é contínuo.
 
@@ -238,8 +238,8 @@ Testes: unitários de rotação, validade e reuso com `Clock`; `SessaoHttpTest` 
 
 ### 2.5 — Base do frontend (`feat/front-base`)
 
-- Rotas com `react-router` (modo biblioteca), com as privadas exigindo sessão.
-- Estilo com CSS Modules e os tokens do `DESIGN.md` §2 como variáveis CSS. Nada de CSS-in-JS que injete `<style>`, porque a CSP só aceita `style-src 'self'`.
+- Rotas com `react-router` (modo biblioteca), com as privadas exigindo sessão (decisão AM).
+- Estilo com CSS Modules e os tokens do `DESIGN.md` §2 como variáveis CSS (decisão AN). Nada que injete `<style>`, porque a CSP só aceita `style-src 'self'`.
 - Gráficos com `lightweight-charts` (decisão AG).
 - Um módulo `formatacao` com as regras do `DESIGN.md` §3 sobre `decimal.js`: pt-BR, sinal `−` (U+2212), 4 casas abaixo de 50, quantidade sem zeros à direita, `US$` e `R$`.
 - Formulários com `react-hook-form` e os schemas Zod gerados.
@@ -296,7 +296,7 @@ Comparação e TWR (3.1), modo privacidade e Configurações (3.2), alocação (
 
 ## Decisões em aberto
 
-De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-02. De O a U, a resposta vem na etapa indicada. De AA a AL, surgiram no plano detalhado da etapa 2 e são respondidas antes da aprovação dela.
+De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-02. De O a U, a resposta vem na etapa indicada. De AA a AN, surgiram no plano detalhado da etapa 2 e foram aceitas em 2026-12-02 (AM e AN registram as mudanças da 2.5 em relação ao combinado).
 
 | # | Quando | Decisão ou conflito | Recomendação | Resposta |
 |---|---|---|---|---|
@@ -326,17 +326,19 @@ De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-
 | **X** | 1 | Gerenciador de pacotes do frontend | npm, com lockfile e `npm ci` | Aceita |
 | **Y** | 1 | `DOMINIO_APP` em produção | Obrigatório, como o `DOMINIO`: sem ele, o Caddy não sobe e explica o motivo | Aceita |
 | **Z** | 1 | CI por pasta alterada | Rodar tudo sempre | Aceita |
-| **AA** | 2 | Simulações no `/api/v1` | Sem endpoints novos: o front calcula com `decimal.js`, e o backend tem as mesmas funções, conferidas pelos casos compartilhados. Os simuladores atuais continuam como estão | Pendente |
-| **AB** | 2 | Duas abas renovando a sessão ao mesmo tempo disparariam a detecção de reuso | Serializar a renovação no front com a Web Locks API; o servidor não tem janela de tolerância | Pendente |
-| **AC** | 2 | Validade do refresh | 7 dias, renovada a cada uso, com no máximo 30 dias por família. Depois disso, login | Pendente |
-| **AD** | 2 | Qual PTAX exibir | Venda. A compra fica gravada para o IR | Pendente |
-| **AE** | 2 | Moeda da taxa | USDT, como o preço. Taxa cobrada em cripto (ex.: BNB) fica para a importação; até lá, o usuário converte ou lança a quantidade líquida | Pendente |
-| **AF** | 2 | Dias sem preço na Binance (antes da listagem do par) | Usar o preço da última transação do usuário naquele ativo, com o ponto marcado como estimado. Nunca zero | Pendente |
-| **AG** | 2 | Biblioteca de gráficos | `lightweight-charts` (TradingView, Apache 2.0, canvas, velas e linha de preço com etiqueta). A licença pede atribuição à TradingView, e a CSP estrita é conferida no PR. Alternativa: SVG próprio com `d3-scale`, com mais trabalho e controle total | Pendente |
-| **AH** | 2 | Teste ponta a ponta | Playwright a partir da 2.6, com um fluxo só (cadastro, login, visão geral), contra a stack do `testar-stack.sh`, falhando em violação de CSP | Pendente |
-| **AI** | 2 | Dinheiro na entrada do v1 | Só string: número em JSON é 400, para o contrato ter uma forma só | Pendente |
-| **AJ** | 2 | 24H e 7D no gráfico de patrimônio | Calculados na hora com velas de 1h e o saldo de cada hora, sem gravar; de 30D em diante, pelos snapshots | Pendente |
-| **AK** | 2 | Dia dos preços diários e dos snapshots | Dia UTC, o mesmo da vela diária da Binance (fecha às 21h de Brasília) | Pendente |
-| **AL** | 2 | Onde ficam o OpenAPI e o cliente gerado | `contratos/openapi-v1.json` e `frontend/src/api/gerado/`, versionados, com o CI falhando se algum estiver desatualizado | Pendente |
+| **AA** | 2 | Simulações no `/api/v1` | Sem endpoints novos: o front calcula com `decimal.js`, e o backend tem as mesmas funções, conferidas pelos casos compartilhados. Os simuladores atuais continuam como estão | Aceita |
+| **AB** | 2 | Duas abas renovando a sessão ao mesmo tempo disparariam a detecção de reuso | Serializar a renovação no front com a Web Locks API; o servidor não tem janela de tolerância | Aceita |
+| **AC** | 2 | Validade do refresh | 7 dias, renovada a cada uso, com no máximo 30 dias por família. Depois disso, login | Aceita |
+| **AD** | 2 | Qual PTAX exibir | Venda. A compra fica gravada para o IR | Aceita |
+| **AE** | 2 | Moeda da taxa | USDT, como o preço. Taxa cobrada em cripto (ex.: BNB) fica para a importação; até lá, o usuário converte ou lança a quantidade líquida | Aceita |
+| **AF** | 2 | Dias sem preço na Binance (antes da listagem do par) | Usar o preço da última transação do usuário naquele ativo, com o ponto marcado como estimado. Nunca zero | Aceita |
+| **AG** | 2 | Biblioteca de gráficos | `lightweight-charts` (TradingView, Apache 2.0, canvas, velas e linha de preço com etiqueta). A licença pede atribuição à TradingView, e a CSP estrita é conferida no PR. Alternativa: SVG próprio com `d3-scale`, com mais trabalho e controle total | Aceita |
+| **AH** | 2 | Teste ponta a ponta | Playwright a partir da 2.6, com um fluxo só (cadastro, login, visão geral), contra a stack do `testar-stack.sh`, falhando em violação de CSP | Aceita |
+| **AI** | 2 | Dinheiro na entrada do v1 | Só string: número em JSON é 400, para o contrato ter uma forma só | Aceita |
+| **AJ** | 2 | 24H e 7D no gráfico de patrimônio | Calculados na hora com velas de 1h e o saldo de cada hora, sem gravar; de 30D em diante, pelos snapshots | Aceita |
+| **AK** | 2 | Dia dos preços diários e dos snapshots | Dia UTC, o mesmo da vela diária da Binance (fecha às 21h de Brasília) | Aceita |
+| **AL** | 2 | Onde ficam o OpenAPI e o cliente gerado | `contratos/openapi-v1.json` e `frontend/src/api/gerado/`, versionados, com o CI falhando se algum estiver desatualizado | Aceita |
+| **AM** | 2.5 | Roteador do front: o combinado era o TanStack Router | `react-router` (modo biblioteca). Motivo: o app tem poucas rotas e os dados vêm dos hooks do TanStack Query gerados pelo Orval, então os loaders e as rotas tipadas do TanStack Router acrescentariam pouco; o `react-router` é estável, muito documentado e uma dependência a menos para acompanhar | Aceita |
+| **AN** | 2.5 | Estilo do front: o combinado era Tailwind + shadcn/ui | CSS Modules com os tokens do `DESIGN.md` como variáveis CSS. Motivos: (1) a CSP do front só aceita `style-src 'self'`, e partes do Radix, base do shadcn/ui, injetam `<style>` em tempo de execução (ex.: o `react-remove-scroll` do Dialog), que a CSP bloqueia; liberar `'unsafe-inline'` enfraqueceria a CSP; (2) o design "terminal gelo" tem tokens e visual próprios, e o visual padrão do shadcn/ui seria reescrito quase inteiro; (3) o Tailwind duplicaria o sistema de tokens. Diálogos usam o `<dialog>` nativo com `showModal()`, que já cuida do foco e da camada superior | Aceita |
 
 O link do canvas no topo do `docs/design/DESIGN.md` pode ir para o repositório (confirmado pelo autor).
