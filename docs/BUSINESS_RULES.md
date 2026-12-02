@@ -936,6 +936,14 @@ Ela é uma estimativa e não utiliza snapshots históricos próprios da carteira
 
 Somente ativos com cotação disponível participam do cálculo. Quando o patrimônio anterior estimado é zero, a variação retornada é zero.
 
+O `/api/v1/carteira/resumo` também devolve a variação em valor (`variacao24hValor`):
+
+```text
+variação em valor = patrimônio atual − patrimônio anterior
+```
+
+com o patrimônio anterior na mesma escala de 12 casas usada no percentual, e zero quando o patrimônio anterior estimado é zero.
+
 ---
 
 ## 23. Simulação de DCA
@@ -1146,6 +1154,19 @@ Também utilizam `BigDecimal`:
 * o total aportado por moeda.
 
 Todo o cálculo financeiro usa `BigDecimal` de ponta a ponta. Nenhum valor passa por `double`.
+
+### Valores no `/api/v1`
+
+No `/api/v1`, o contrato do frontend novo, todo valor financeiro trafega como texto decimal, na resposta e na entrada, porque um número JSON vira `double` no JavaScript:
+
+* na resposta, o valor sai em notação comum e sem zeros à direita: `"64000.5"`, `"0.00000001"`, `"0"`; nunca em notação científica;
+* na entrada, só é aceito texto com dígitos e ponto decimal, com sinal de menos opcional (`"0.015"`). Número JSON, expoente (`"1e5"`), sinal de mais, separador de milhar ou vírgula respondem 400 com a explicação, e nada é gravado;
+* as demais validações (positivo, 20 dígitos inteiros e 18 casas decimais) são as mesmas da criação e da atualização (seção 5);
+* o arredondamento continua só no backend: o texto devolvido é o mesmo `BigDecimal` dos cálculos.
+
+No frontend, os valores são tratados com `decimal.js`, configurado com 34 dígitos e `ROUND_HALF_UP` (o mesmo contexto do `MathContext.DECIMAL128` do backend).
+
+Os endpoints anteriores ao `/api/v1` continuam devolvendo números JSON, porque o Carteira Geral os consome.
 
 ---
 

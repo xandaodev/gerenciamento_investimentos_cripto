@@ -165,15 +165,21 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
 
 ### Etapa 2 — Base do frontend
 
-- [ ] **2.1 — `/api/v1`, OpenAPI e cliente TypeScript gerado** (`feat/api-v1`), com dinheiro como string
+- [x] **2.1 — `/api/v1`, OpenAPI e cliente TypeScript gerado** (`feat/api-v1`), com dinheiro como string: resumo, totais e transações (listagem paginada e com filtros), contrato versionado em `contratos/openapi-v1.json` e cliente Orval (TanStack Query e Zod) em `frontend/src/api/gerado/`, ambos conferidos pelo CI. Índice `(usuario_id, data, id)` na V6 (parte do #17)
 - [ ] **2.2 — Sessão com refresh rotativo em cookie** (`feat/sessao-refresh`), com proteção CSRF. O `/auth/login` continua como está
 - [ ] **2.3 — Câmbio USD/BRL** (`feat/cambio`), atual e histórico
-- [ ] **2.4 — Dados das telas** (`feat/api-ativos`, a dividir em PRs menores): velas, detalhe do ativo, PNL realizado, preços diários, snapshots de patrimônio (um cache, recalculado a partir da data alterada), taxa (#26), corretora (texto opcional) e origem (`MANUAL`, `IMPORTACAO_CSV` ou `API`)
+- [ ] **2.4 — Dados das telas**, em cinco PRs:
+  - [ ] **2.4a — Taxa, corretora e origem** (`feat/transacao-taxa`): taxa (#26), corretora (texto opcional) e origem (`MANUAL`, `IMPORTACAO_CSV` ou `API`)
+  - [ ] **2.4b — PNL realizado e detalhe do ativo** (`feat/pnl-realizado`), que fecha o #26
+  - [ ] **2.4c — Velas e cotação avulsa** (`feat/velas`)
+  - [ ] **2.4d — Preços diários** (`feat/precos-diarios`)
+  - [ ] **2.4e — Snapshots de patrimônio e série do gráfico** (`feat/snapshots`): um cache, recalculado a partir da data alterada
 - [ ] **2.5 — Base do frontend** (`feat/front-base`): stack, tokens, layout e CI
 - [ ] **2.6 — Login e cadastro** (`feat/front-login`)
 - [ ] **2.7 — Visão geral** (`feat/front-visao-geral`)
 - [ ] **2.8 — Ativos** (`feat/front-ativos`)
-- [ ] **2.9 — Nova transação** (`feat/front-nova-transacao`) e a lista de Transações, em PR próprio
+- [ ] **2.9a — Nova transação** (`feat/front-nova-transacao`)
+- [ ] **2.9b — Transações** (`feat/front-transacoes`): lista geral com filtros, edição e exclusão
 - [ ] **2.10 — Simulações** (`feat/front-simulacoes`), com os mesmos casos de teste no backend e no frontend
 
 Meta, Imposto de Renda, Importar, Salvar cenário e push aparecem no design, mas ficam ocultos até existirem.
@@ -195,6 +201,7 @@ Meta, Imposto de Renda, Importar, Salvar cenário e push aparecem no design, mas
   - **Problema:** a carteira inteira é reconstruída a cada requisição (dívida #2 do §15), falta um índice composto para a ordenação do histórico, não há paginação (dívida #6), o `SecurityFilter` consulta o banco a cada requisição e o `open-in-view` está no padrão (dívida #9). Não é problema hoje, mas cresce de forma linear com o histórico.
   - **Arquivo:** `backend/src/main/java/br/com/criptovision/service/CarteiraService.java`, `backend/src/main/java/br/com/criptovision/repository/TransacaoRepository.java`, `backend/src/main/java/br/com/criptovision/security/SecurityFilter.java`, `backend/src/main/resources/application.properties`
   - **Correção:** criar o índice `(usuario_id, data, id)` em nova migration, paginar a listagem de transações, desligar `spring.jpa.open-in-view` e medir antes de otimizar a reconstrução ou a carga do usuário no filtro.
+  - **Parcial (2.1):** o índice `(usuario_id, data, id)` entrou na V6, e o `/api/v1/transacoes` é paginado. Faltam o `open-in-view` e as medições.
 
 - [ ] **#18 — Colunas `NULL` em `transacoes`**
   - **Problema:** as colunas de dados da tabela `transacoes` ainda aceitam `NULL` no banco (dívida #10 do §15).

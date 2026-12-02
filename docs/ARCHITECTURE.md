@@ -99,6 +99,7 @@ Centraliza exceções de negócio e o tratamento das respostas de erro da aplica
 br.com.criptovision
 ├── config
 ├── controller
+│   └── v1
 ├── cotacao
 │   ├── cache
 │   ├── client
@@ -106,6 +107,7 @@ br.com.criptovision
 │   ├── service
 │   └── util
 ├── dto
+│   └── v1
 ├── exception
 ├── model
 ├── observabilidade
@@ -117,7 +119,7 @@ br.com.criptovision
 ### `config`
 
 * `CotacaoConfiguration`: expõe um bean `Clock` (UTC), injetado onde há lógica dependente de tempo, o que permite controlar o tempo nos testes;
-* `OpenApiConfiguration`: metadados do Swagger, tags e o esquema de segurança `bearerAuth`.
+* `OpenApiConfiguration`: metadados do Swagger, tags, o esquema de segurança `bearerAuth` e os dois grupos do OpenAPI: `v1` (`/api/v1/**`, em `/v3/api-docs/v1`, com servidor relativo `/` e só as tags usadas) e `atual` (o resto, em `/v3/api-docs/atual`). O `/v3/api-docs` sem grupo continua com tudo.
 
 ### `controller`
 
@@ -130,6 +132,13 @@ Classes atuais:
 * `TransacaoController`;
 * `CarteiraController`;
 * `AnaliseController`.
+
+Em `controller.v1`, o contrato do frontend novo (`/api/v1`, decisão A do `PLANO_ETAPAS.md`), sobre os mesmos services:
+
+* `CarteiraV1Controller`: `/api/v1/carteira/resumo` e `/api/v1/carteira/totais`;
+* `TransacaoV1Controller`: `/api/v1/transacoes`, com listagem paginada e filtros, e o CRUD.
+
+Os controllers v1 usam injeção por construtor e nunca devolvem entidades.
 
 ### `cotacao`
 
@@ -163,6 +172,8 @@ Classes atuais:
 * `SimulacaoVendaDTO`;
 * `AportePorMoedaProjection`;
 * `ProblemaApiDTO` e `ErroCampoDTO` (usados para documentar no Swagger o formato das respostas de erro).
+
+Em `dto.v1`, os records do `/api/v1` (`ResumoCarteiraV1DTO`, `PosicaoV1DTO`, `TotaisCarteiraV1DTO`, `TransacaoV1DTO`, `PaginaTransacoesV1DTO` e `TransacaoV1RequestDTO`) e a anotação `@DecimalTexto`. Ela faz todo `BigDecimal` trafegar como string decimal (`"64000.5"`): na saída, em notação comum e sem zeros à direita (`DecimalTextoJson.formatar`); na entrada, só texto no formato `^-?\d+(\.\d+)?$`, e um número JSON responde 400. Cada campo também tem `@Schema(type = "string", format = "decimal")`, e o `DecimaisComoTextoV1Test` falha se faltar um dos dois. Os nomes dos schemas do v1 não repetem os dos endpoints atuais (`ResumoDaCarteira`, `PosicaoDaCarteira`, `TotaisDaCarteira`, `TransacaoDoUsuario`, `PaginaDeTransacoes`, `DadosDaTransacao`).
 
 ### `exception`
 
@@ -407,9 +418,10 @@ V2__torna_credenciais_obrigatorias.sql   login (100) e senha obrigatórios
 V3__aumenta_precisao_valores_cripto.sql  quantidade e preço com DECIMAL(38, 18)
 V4__adiciona_versao_token.sql            versão dos tokens do usuário (revogação)
 V5__exclui_transacoes_com_o_usuario.sql  FK fk_transacoes_usuario com ON DELETE CASCADE
+V6__indice_historico_por_usuario.sql     índice (usuario_id, data, id) em transacoes
 ```
 
-O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3 e o `CASCADE` da V5 direto no `information_schema`. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
+O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5 e o índice da V6 direto no `information_schema`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
 
 O Hibernate apenas valida o schema criado pelo Flyway:
 
@@ -435,6 +447,7 @@ No schema atual, `transacoes.usuario_id` é obrigatório e referencia `usuarios.
 O `TransacaoRepository` oferece:
 
 * listagem cronológica das transações de um usuário;
+* uma página do histórico com filtros opcionais por ticker, tipo e período (`buscarPagina`, usada pelo `/api/v1/transacoes`), ordenada pelo `Pageable`;
 * busca de uma transação por ID e usuário;
 * persistência e exclusão de transações;
 * consulta do total aportado agrupado por ticker e filtrado por usuário.
@@ -448,6 +461,8 @@ O `UsuarioRepository` oferece:
 ### Ordenação do histórico
 
 As consultas utilizadas pelo `CarteiraService` recuperam somente as transações do usuário autenticado e solicitam ordenação crescente por `data` e, em caso de empate, por `id`.
+
+O índice `idx_transacoes_usuario_data_id` (V6) cobre essa ordem e a da listagem paginada do `/api/v1`, que é a inversa (mais nova primeiro, com o `id` desempatando).
 
 Além disso, `reconstruirCarteira` ordena uma cópia da lista recebida antes do processamento. Essa segunda ordenação protege o motor mesmo quando ele recebe uma lista criada fora do repository.
 
@@ -973,7 +988,41 @@ Público, para um monitor de disponibilidade: responde `{"status":"UP"}` com `20
 
 Todos os endpoints de transações, carteira e análises exigem autenticação e operam exclusivamente sobre os dados do usuário identificado pelo JWT.
 
-A documentação interativa fica em `/swagger-ui.html` e a especificação OpenAPI em `/v3/api-docs`.
+## API v1 (frontend)
+
+```http
+GET    /api/v1/carteira/resumo
+GET    /api/v1/carteira/totais
+GET    /api/v1/transacoes?ticker=&tipo=&de=&ate=&pagina=&tamanho=
+POST   /api/v1/transacoes
+GET    /api/v1/transacoes/{id}
+PUT    /api/v1/transacoes/{id}
+DELETE /api/v1/transacoes/{id}
+```
+
+Contrato do frontend novo, ao lado dos endpoints acima, que não mudam (o Carteira Geral consome `/auth/login` e `/carteira/resumo`). Os cálculos e as regras são os mesmos; muda a forma:
+
+* todo valor financeiro é string decimal (`"0.015"`), na resposta e na entrada; número JSON na entrada responde 400;
+* instantes em ISO 8601 UTC com `Z` (a coluna `data` guarda UTC sem fuso, e o DTO acrescenta o `Z`);
+* nenhuma entidade na resposta;
+* o resumo traz, por ativo, o `custoTotal` exato (as simulações do front partem dele, decisão F) e a variação de 24 horas também em valor (`variacao24hValor`);
+* a listagem é paginada (`pagina` a partir de 0, `tamanho` de 1 a 100, padrão 20), da mais nova para a mais antiga, com filtros opcionais: `ticker` (normalizado como no cadastro), `tipo`, `de` (inclusivo) e `ate` (exclusivo), estes em ISO 8601 com fuso;
+* `POST` responde 201 com `Location: /api/v1/transacoes/{id}`.
+
+O caminho é literal: os Caddyfiles repassam `/api/*` sem tirar o prefixo, e o front chama a mesma origem.
+
+### Contrato versionado e cliente gerado
+
+O documento do grupo `v1` fica versionado em `contratos/openapi-v1.json`, na raiz. O `ContratoOpenApiV1Test` gera o `/v3/api-docs/v1` e o compara com o arquivo (as chaves saem ordenadas por `springdoc.writer-with-order-by-keys`); mudar o contrato sem atualizar o arquivo quebra o build. Para atualizar de propósito:
+
+```bash
+cd backend && ./mvnw test -Dtest=ContratoOpenApiV1Test -Dcontrato.atualizar=true
+cd ../frontend && npm run gerar:api
+```
+
+O Orval (`frontend/orval.config.ts`) lê esse arquivo e gera, em `frontend/src/api/gerado/`, as funções e os hooks do TanStack Query (com o cliente `src/api/cliente-http.ts`, que transforma um status de erro em `ErroDaApi` com o `ProblemDetail` e o `X-Request-Id`) e, em `src/api/gerado/zod/`, os schemas Zod. O gerado é versionado, e o job `frontend` do CI gera de novo e falha se algo mudar.
+
+A documentação interativa fica em `/swagger-ui.html` (com um seletor entre os grupos `v1` e `atual`) e a especificação OpenAPI em `/v3/api-docs`, `/v3/api-docs/v1` e `/v3/api-docs/atual`.
 
 ---
 
@@ -1284,6 +1333,7 @@ Principais grupos:
     * a recusa com a senha errada ou ausente, sem apagar nada, e o bloqueio por força bruta;
 * `CadastroUsuarioHttpTest`, `PadronizacaoErrosHttpTest` e `OpenApiDocumentationTest` para o cadastro, o login, o formato dos erros e a documentação;
 * `ContratoCarteiraGeralHttpTest` para o contrato lido pelo Carteira Geral, outro projeto do autor: o campo `token` do `POST /auth/login` e, no `GET /carteira/resumo`, `valorTotalCarteira` e `variacao24hCarteira` como números, `cotacoesAtualizadasEm` em ISO 8601 e `cotacoesParciais` como booleano.
+* `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.
 
 Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada dentro de `backend/` com:
 
@@ -1344,8 +1394,8 @@ Os principais pontos identificados são:
 2. a carteira é reconstruída repetidamente em diferentes endpoints;
 3. inconsistências do histórico ainda não disparam alerta. Já vão para o log em JSON, com o ID da requisição, e para a métrica `criptovision.erros.internos`, mas o alerta depende de uma ferramenta de monitoramento, ainda não escolhida;
 4. ~~as simulações de DCA e de venda e o endpoint `/carteira/total` ainda utilizam `double`~~ (resolvida: todo o cálculo financeiro usa `BigDecimal`);
-5. parte da injeção de dependências ainda é realizada por atributos (`@Autowired` em `CarteiraController`, `TransacaoController` e `AnaliseController`);
-6. não há paginação ou filtros no histórico;
+5. parte da injeção de dependências ainda é realizada por atributos (`@Autowired` em `CarteiraController`, `TransacaoController` e `AnaliseController`; os controllers v1 já usam construtor);
+6. ~~não há paginação ou filtros no histórico~~ (resolvida no `/api/v1/transacoes`; o `/transacoes` atual continua devolvendo a lista inteira, para não mudar o contrato);
 7. não há lucro realizado persistido ou consolidado;
 8. não há suporte a taxas;
 9. `spring.jpa.open-in-view` ainda utiliza a configuração padrão;
