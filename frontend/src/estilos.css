@@ -1,0 +1,46 @@
+/* Tokens de docs/design/DESIGN.md. O sistema completo de estilos chega na etapa 2.5 */
+:root {
+  --bg: #0b1115;
+  --text: #e3ecef;
+  --text-muted: #8fa3ad;
+  --text-subtle: #7f939c;
+  --accent: #8fd3e8;
+
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+.pagina {
+  display: grid;
+  place-content: center;
+  gap: 0.5rem;
+  min-height: 100vh;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.marca {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.apoio {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.versao {
+  margin: 0;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
