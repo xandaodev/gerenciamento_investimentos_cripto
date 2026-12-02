@@ -12,6 +12,11 @@
 # Em ambos os modos, a API e o MySQL só aceitam conexões da própria máquina
 # (127.0.0.1): na VPS, o único acesso de fora é pelo Caddy.
 
+# Nome fixo do projeto: o Compose prefixa os volumes com ele. Sem isso, o nome
+# viria da pasta, e renomear ou clonar o repositório em outra pasta criaria um
+# volume novo e vazio para o MySQL, em vez de usar o que guarda os dados
+name: gerenciamento_investimentos_cripto
+
 # Logs de todos os serviços com rotação: sem limite, o driver padrão do Docker
 # (json-file) cresce até encher o disco da VPS. Guarda até 5 arquivos de 10 MB
 # por container ("docker compose logs" lê todos eles)
@@ -50,9 +55,9 @@ services:
       start_period: 180s
 
   api:
-    # imagem multi-stage (Dockerfile): compila o JAR dentro do Docker, então
-    # não é preciso Java nem Maven na máquina. O HEALTHCHECK vem da imagem
-    build: .
+    # imagem multi-stage (backend/Dockerfile): compila o JAR dentro do Docker,
+    # então não é preciso Java nem Maven na máquina. O HEALTHCHECK vem da imagem
+    build: ./backend
     container_name: cripto-api
     restart: always
     logging: *logs
@@ -63,7 +68,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # o heap da JVM é 75% deste limite (MaxRAMPercentage, no Dockerfile).
+    # o heap da JVM é 75% deste limite (MaxRAMPercentage, no backend/Dockerfile).
     # Ajuste à memória da VPS, lembrando que o MySQL também precisa da dele
     mem_limit: ${API_LIMITE_MEMORIA:-1g}
     # o graceful shutdown do Spring espera até 30s pelas requisições em
