@@ -16,7 +16,14 @@ import java.time.ZoneOffset;
 //se voce comprar bitcoin 10 vezes, serão 10 objetos transaçao criados, pra somente um objeto Moeda que é o bitcoin
 
 @Entity
-@Table(name = "transacoes")
+@Table(
+    name = "transacoes",
+    // o mesmo da migration V6, para o schema do H2 nos testes também ter o índice
+    indexes = @Index(
+        name = "idx_transacoes_usuario_data_id",
+        columnList = "usuario_id, data, id"
+    )
+)
 @Schema(
     name = "Transacao",
     description = "Operação de compra ou venda registrada pelo usuário autenticado."

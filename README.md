@@ -82,6 +82,27 @@ O desenvolvimento deste sistema foi marcado por ciclos de melhoria contínua e r
 
 Com exceção de `/auth/register`, `/auth/login`, `/saude` e do Swagger, todas as rotas exigem o cabeçalho `Authorization: Bearer <token>`.
 
+### API v1 (frontend novo)
+
+O frontend novo usa o `/api/v1`, ao lado das rotas acima, que não mudam. Os cálculos são os mesmos, mas todo valor financeiro trafega como texto decimal (`"0.015"`), as datas vêm em UTC com `Z` e a listagem de transações é paginada.
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `GET` | `/api/v1/carteira/resumo` | Resumo com cotações atuais, com o custo exato de cada posição |
+| `GET` | `/api/v1/carteira/totais` | Custo das posições, total aportado e total recebido em vendas |
+| `GET` | `/api/v1/transacoes` | Página do histórico, com filtros por ticker, tipo e período |
+| `POST` | `/api/v1/transacoes` | Registra uma compra ou venda |
+| `GET` | `/api/v1/transacoes/{id}` | Busca uma transação |
+| `PUT` | `/api/v1/transacoes/{id}` | Altera uma transação |
+| `DELETE` | `/api/v1/transacoes/{id}` | Exclui uma transação |
+
+O contrato fica versionado em `contratos/openapi-v1.json`, e o cliente TypeScript é gerado dele pelo Orval em `frontend/src/api/gerado/`. Se mudar o `/api/v1` de propósito, atualize os dois e versione o resultado (o CI falha se algum estiver desatualizado):
+
+```bash
+cd backend && ./mvnw test -Dtest=ContratoOpenApiV1Test -Dcontrato.atualizar=true
+cd ../frontend && npm run gerar:api
+```
+
 Mais detalhes em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md).
 
 ## 📋 Como Executar e Testar
@@ -157,6 +178,7 @@ npm ci
 npm run dev        # http://localhost:5173, com /api repassado para a API
 npm run typecheck  # checagem de tipos
 npm run build      # build de produção em frontend/dist
+npm run gerar:api  # gera o cliente do /api/v1 a partir de contratos/openapi-v1.json
 ```
 
 Se a stack do Compose estiver no ar, a porta 5173 já estará ocupada pelo container do frontend, e o Vite usa a 5174.
@@ -165,6 +187,8 @@ Se a stack do Compose estiver no ar, a porta 5173 já estará ocupada pelo conta
 
 Abra a documentação do Swagger para testar os endpoints:
 👉 `http://localhost:8080/swagger-ui.html`
+
+O seletor no topo alterna entre o grupo `atual` (as rotas de sempre) e o `v1` (o contrato do frontend novo).
 
 Crie uma conta em `/auth/register`, faça login em `/auth/login` e clique em **Authorize** para informar o token.
 

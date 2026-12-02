@@ -15,6 +15,9 @@ import br.com.criptovision.exception.TransacaoNaoEncontradaException;
 import br.com.criptovision.model.*;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +29,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Supplier;
@@ -302,15 +306,26 @@ public class CarteiraService {
         }
     }
 
-    // gera o resumo completo da carteira e empacota tudo num DTO
+    // gera o resumo completo da carteira no formato dos endpoints atuais
     public ResumoCarteiraDTO gerarResumoCompleto(
+        Carteira carteira,
+        ResultadoCotacoes resultadoCotacoes
+    ) {
+        return paraResumoAtual(
+            calcularResumo(carteira, resultadoCotacoes)
+        );
+    }
+
+    // calcula o resumo com os valores exatos. Os endpoints atuais e o /api/v1
+    // montam as próprias respostas a partir dele, então o cálculo é um só
+    public ResumoCalculado calcularResumo(
         Carteira carteira,
         ResultadoCotacoes resultadoCotacoes
     ) {
         BigDecimal totalCalculado = BigDecimal.ZERO;
         BigDecimal pnlTotalGeral = BigDecimal.ZERO;
         BigDecimal totalPatrimonioOntem = BigDecimal.ZERO;
-        List<ResumoAtivoDTO> listaAtivos = new ArrayList<>();
+        List<ResumoCalculado.Posicao> posicoes = new ArrayList<>();
         Instant cotacoesAtualizadasEm = null;
 
         for (Moeda moeda : carteira.getMoedas().values()) {
@@ -322,13 +337,19 @@ public class CarteiraService {
                 resultadoCotacoes.obter(moeda.getTicker());
 
             if (cotacaoOptional.isEmpty()) {
-                listaAtivos.add(
-                    ResumoAtivoDTO.semCotacao(
-                        moeda.getTicker(),
-                        moeda.getSaldo(),
-                        moeda.getPrecoMedio()
-                    )
-                );
+                posicoes.add(new ResumoCalculado.Posicao(
+                    moeda.getTicker(),
+                    moeda.getSaldo(),
+                    moeda.getCustoTotal(),
+                    moeda.getPrecoMedio(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    false,
+                    null
+                ));
                 continue;
             }
 
@@ -386,22 +407,26 @@ public class CarteiraService {
                     cotacao.atualizadaEm();
             }
 
-            listaAtivos.add(new ResumoAtivoDTO(
+            posicoes.add(new ResumoCalculado.Posicao(
                 moeda.getTicker(),
                 moeda.getSaldo(),
-                preco,
+                custoBase,
                 moeda.getPrecoMedio(),
+                preco,
                 valorNoAtivo,
+                lucroDestaMoeda,
                 porcentagemLucro,
                 variacao24h,
-                true,
                 cotacao.desatualizada(),
                 cotacao.atualizadaEm()
             ));
         }
 
+        boolean temPatrimonioOntem =
+            totalPatrimonioOntem.compareTo(BigDecimal.ZERO) > 0;
+
         BigDecimal variacaoCarteira =
-            totalPatrimonioOntem.compareTo(BigDecimal.ZERO) > 0
+            temPatrimonioOntem
                 ? totalCalculado
                     .subtract(totalPatrimonioOntem)
                     .multiply(CEM)
@@ -412,16 +437,57 @@ public class CarteiraService {
                     )
                 : BigDecimal.ZERO;
 
-        return new ResumoCarteiraDTO(
+        BigDecimal variacaoCarteiraEmValor =
+            temPatrimonioOntem
+                ? totalCalculado.subtract(totalPatrimonioOntem)
+                : BigDecimal.ZERO;
+
+        return new ResumoCalculado(
             totalCalculado,
             pnlTotalGeral,
             variacaoCarteira,
-            listaAtivos,
+            variacaoCarteiraEmValor,
+            posicoes,
             cotacoesAtualizadasEm,
             resultadoCotacoes.possuiDadosParciais(),
             new ArrayList<>(
                 resultadoCotacoes.indisponiveis()
             )
+        );
+    }
+
+    // o formato dos endpoints atuais, que o Carteira Geral consome: não muda
+    private static ResumoCarteiraDTO paraResumoAtual(ResumoCalculado resumo) {
+        List<ResumoAtivoDTO> ativos = resumo.posicoes()
+            .stream()
+            .map(posicao -> posicao.cotacaoDisponivel()
+                ? new ResumoAtivoDTO(
+                    posicao.ticker(),
+                    posicao.saldo(),
+                    posicao.precoAtual(),
+                    posicao.precoMedio(),
+                    posicao.valorAtual(),
+                    posicao.pnlPercentual(),
+                    posicao.variacao24h(),
+                    true,
+                    posicao.cotacaoDesatualizada(),
+                    posicao.cotacaoAtualizadaEm()
+                )
+                : ResumoAtivoDTO.semCotacao(
+                    posicao.ticker(),
+                    posicao.saldo(),
+                    posicao.precoMedio()
+                ))
+            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+
+        return new ResumoCarteiraDTO(
+            resumo.valorTotal(),
+            resumo.pnlNaoRealizado(),
+            resumo.variacao24hPercentual(),
+            ativos,
+            resumo.cotacoesAtualizadasEm(),
+            resumo.cotacoesParciais(),
+            new ArrayList<>(resumo.tickersSemCotacao())
         );
     }
 
@@ -456,6 +522,10 @@ public class CarteiraService {
     }
 
     public ResumoCarteiraDTO obterResumoGeral(Usuario usuario){
+        return paraResumoAtual(calcularResumoGeral(usuario));
+    }
+
+    public ResumoCalculado calcularResumoGeral(Usuario usuario){
         Carteira carteira = new Carteira();
 
         List<Transacao> historico =
@@ -479,7 +549,7 @@ public class CarteiraService {
         ResultadoCotacoes resultadoCotacoes =
             cotacaoService.buscarCotacoes(tickers);
 
-        return gerarResumoCompleto(
+        return calcularResumo(
             carteira,
             resultadoCotacoes
         );
@@ -487,6 +557,34 @@ public class CarteiraService {
 
     public List<Transacao> listarTransacoes(Usuario usuario){
         return carregarHistoricoDeTransacoes(usuario);
+    }
+
+    // a mais nova primeiro; o id desempata transações com a mesma data
+    private static final Sort ORDEM_DA_LISTAGEM =
+        Sort.by(Sort.Order.desc("data"), Sort.Order.desc("id"));
+
+    /**
+     * Uma página do histórico do usuário, da transação mais nova para a mais antiga.
+     * Os filtros são opcionais (null = sem filtro); {@code de} é inclusivo e {@code ate},
+     * exclusivo. O ticker passa pela mesma normalização do cadastro (BITCOIN → BTC).
+     */
+    public Page<Transacao> listarTransacoesPaginadas(
+        Usuario usuario,
+        String ticker,
+        TipoTransacao tipo,
+        Instant de,
+        Instant ate,
+        int pagina,
+        int tamanho
+    ) {
+        return transacaoRepo.buscarPagina(
+            usuario,
+            ticker == null || ticker.isBlank() ? null : TickerNormalizer.normalizar(ticker),
+            tipo,
+            de == null ? null : LocalDateTime.ofInstant(de, ZoneOffset.UTC),
+            ate == null ? null : LocalDateTime.ofInstant(ate, ZoneOffset.UTC),
+            PageRequest.of(pagina, tamanho, ORDEM_DA_LISTAGEM)
+        );
     }
 
     public Transacao buscarTransacaoPorId(Long id, Usuario usuario){

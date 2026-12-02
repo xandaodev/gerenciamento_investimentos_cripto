@@ -80,6 +80,19 @@ jobs:
       - name: Instalar as dependências
         run: npm ci --no-audit --no-fund
 
+      # o cliente do /api/v1 é gerado pelo Orval a partir do contratos/openapi-v1.json
+      # (que o ContratoOpenApiV1Test confere contra o backend) e fica versionado:
+      # gerar de novo não pode mudar nada
+      - name: Conferir o cliente gerado da API
+        run: |
+          npm run gerar:api
+          if [ -n "$(git status --porcelain -- src/api/gerado)" ]; then
+            echo "::error::O cliente em frontend/src/api/gerado está desatualizado. Rode npm run gerar:api e versione o resultado."
+            git status --porcelain -- src/api/gerado
+            git diff --stat -- src/api/gerado
+            exit 1
+          fi
+
       - name: Conferir os tipos
         run: npm run typecheck
 

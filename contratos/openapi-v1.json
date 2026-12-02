@@ -1,0 +1,823 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "contact" : {
+      "name" : "Alexandre Vital",
+      "url" : "https://github.com/xandaodev"
+    },
+    "description" : "API REST para cadastro de usuários, autenticação JWT, registro de transações e análise de carteiras de criptomoedas.",
+    "title" : "CriptoVision API",
+    "version" : "1.0.0"
+  },
+  "externalDocs" : {
+    "description" : "Código-fonte do CriptoVision",
+    "url" : "https://github.com/xandaodev/gerenciamento_investimentos_cripto"
+  },
+  "servers" : [ {
+    "url" : "/",
+    "description" : "Mesma origem"
+  } ],
+  "tags" : [ {
+    "description" : "Resumo e totais da carteira autenticada.",
+    "name" : "Carteira"
+  }, {
+    "description" : "Histórico de compras e vendas do usuário autenticado.",
+    "name" : "Transações"
+  } ],
+  "paths" : {
+    "/api/v1/carteira/resumo" : {
+      "get" : {
+        "description" : "Posições pelas cotações atuais. Um ativo sem cotação vem com os campos de mercado nulos e entra em ativosSemCotacao; o resumo nunca usa zero no lugar de uma cotação que falta.",
+        "operationId" : "obterResumo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResumoDaCarteira"
+                }
+              }
+            },
+            "description" : "Resumo calculado."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter o resumo da carteira",
+        "tags" : [ "Carteira" ]
+      }
+    },
+    "/api/v1/carteira/totais" : {
+      "get" : {
+        "description" : "Custo das posições, total aportado e total recebido em vendas, pelos preços das operações.",
+        "operationId" : "obterTotais",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TotaisDaCarteira"
+                }
+              }
+            },
+            "description" : "Totais calculados."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter os totais da carteira",
+        "tags" : [ "Carteira" ]
+      }
+    },
+    "/api/v1/transacoes" : {
+      "get" : {
+        "description" : "Uma página do histórico, da mais nova para a mais antiga, com filtros opcionais por ticker, tipo e período.",
+        "operationId" : "listarTransacoes",
+        "parameters" : [ {
+          "description" : "Só as transações deste ticker.",
+          "example" : "BTC",
+          "in" : "query",
+          "name" : "ticker",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          }
+        }, {
+          "description" : "Só compras ou só vendas.",
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "$ref" : "#/components/schemas/TipoTransacao"
+          }
+        }, {
+          "description" : "Início do período (inclusivo), em ISO 8601 com fuso.",
+          "example" : "2026-01-01T00:00:00-03:00",
+          "in" : "query",
+          "name" : "de",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "Fim do período (exclusivo), em ISO 8601 com fuso.",
+          "example" : "2027-01-01T00:00:00-03:00",
+          "in" : "query",
+          "name" : "ate",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "description" : "Número da página, a partir de 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página, de 1 a 100.",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaDeTransacoes"
+                }
+              }
+            },
+            "description" : "Página do histórico."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Parâmetro inválido."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Listar transações",
+        "tags" : [ "Transações" ]
+      },
+      "post" : {
+        "description" : "Registra uma compra ou venda. A data é opcional e pode estar no passado: a venda precisa de saldo na própria data, e as transações posteriores precisam continuar válidas.",
+        "operationId" : "cadastrarTransacao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DadosDaTransacao"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransacaoDoUsuario"
+                }
+              }
+            },
+            "description" : "Transação registrada."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Dados inválidos, ticker inexistente ou saldo insuficiente na data."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "A transação deixaria uma venda posterior sem saldo."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Não foi possível validar o ticker na Binance."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Cadastrar transação",
+        "tags" : [ "Transações" ]
+      }
+    },
+    "/api/v1/transacoes/{id}" : {
+      "delete" : {
+        "operationId" : "excluirTransacao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Transação excluída."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Transação inexistente ou de outro usuário."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "A exclusão deixaria uma venda posterior sem saldo."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Excluir transação",
+        "tags" : [ "Transações" ]
+      },
+      "get" : {
+        "operationId" : "buscarTransacao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransacaoDoUsuario"
+                }
+              }
+            },
+            "description" : "Transação encontrada."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Transação inexistente ou de outro usuário."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Buscar transação",
+        "tags" : [ "Transações" ]
+      },
+      "put" : {
+        "description" : "Substitui os dados da transação. Sem data, ela mantém a que já tinha.",
+        "operationId" : "alterarTransacao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DadosDaTransacao"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransacaoDoUsuario"
+                }
+              }
+            },
+            "description" : "Transação alterada."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Dados inválidos ou ticker inexistente."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Transação inexistente ou de outro usuário."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "A alteração deixaria o histórico inconsistente."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Alterar transação",
+        "tags" : [ "Transações" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "DadosDaTransacao" : {
+        "type" : "object",
+        "description" : "Dados para cadastrar ou alterar uma transação. Valores em USDT, como texto decimal.",
+        "properties" : {
+          "data" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Data e hora da operação, em ISO 8601 com fuso, como \"2025-03-10T14:00:00-03:00\". Opcional: sem ela, vale o momento do cadastro e, na alteração, a data atual da transação. Não pode estar no futuro nem ser anterior a 2009-01-03.",
+            "example" : "2025-03-10T14:00:00-03:00"
+          },
+          "precoUnitario" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço unitário, maior que zero, com até 18 casas decimais.",
+            "example" : "64000",
+            "pattern" : "^-?\\d{1,40}(\\.\\d{1,40})?$"
+          },
+          "quantidade" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Quantidade negociada, maior que zero, com até 18 casas decimais.",
+            "example" : "0.015",
+            "pattern" : "^-?\\d{1,40}(\\.\\d{1,40})?$"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Símbolo do ativo. É normalizado para letras maiúsculas.",
+            "example" : "BTC",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "^[A-Z0-9]+$"
+          },
+          "tipo" : {
+            "$ref" : "#/components/schemas/TipoTransacao",
+            "description" : "Natureza da operação.",
+            "example" : "COMPRA"
+          }
+        },
+        "required" : [ "precoUnitario", "quantidade", "ticker", "tipo" ]
+      },
+      "ErroCampo" : {
+        "type" : "object",
+        "description" : "Erro de validação associado a um campo da requisição.",
+        "properties" : {
+          "campo" : {
+            "type" : "string",
+            "description" : "Nome do campo inválido.",
+            "example" : "senha"
+          },
+          "mensagem" : {
+            "type" : "string",
+            "description" : "Mensagem explicando a restrição violada.",
+            "example" : "A senha deve possuir entre 8 e 64 caracteres."
+          }
+        }
+      },
+      "PaginaDeTransacoes" : {
+        "type" : "object",
+        "description" : "Uma página do histórico, da transação mais nova para a mais antiga.",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "description" : "Transações desta página.",
+            "items" : {
+              "$ref" : "#/components/schemas/TransacaoDoUsuario"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Número da página, a partir de 0.",
+            "example" : 0
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamanho de página pedido.",
+            "example" : 20
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Total de transações que atendem aos filtros.",
+            "example" : 57
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Total de páginas.",
+            "example" : 3
+          }
+        }
+      },
+      "PosicaoDaCarteira" : {
+        "type" : "object",
+        "description" : "Um ativo com saldo positivo. Os campos que dependem da cotação vêm nulos quando ela não está disponível: nunca como zero.",
+        "properties" : {
+          "cotacaoAtualizadaEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Horário da cotação, em UTC. Nulo sem cotação.",
+            "example" : "2026-12-02T14:30:00Z"
+          },
+          "cotacaoDesatualizada" : {
+            "type" : "boolean",
+            "description" : "Se a cotação é um valor anterior guardado.",
+            "example" : false
+          },
+          "cotacaoDisponivel" : {
+            "type" : "boolean",
+            "description" : "Se há cotação utilizável.",
+            "example" : true
+          },
+          "custoTotal" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Custo exato da posição, pelo preço pago. As simulações partem dele, e não do preço médio arredondado, para chegar ao mesmo resultado do backend.",
+            "example" : "1475"
+          },
+          "pnlNaoRealizado" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Lucro ou prejuízo não realizado (valor atual − custo). Nulo sem cotação.",
+            "example" : "150"
+          },
+          "pnlPercentual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "PNL não realizado sobre o custo, em percentual. Nulo sem cotação.",
+            "example" : "10.16949153"
+          },
+          "precoAtual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Cotação atual. Nula sem cotação.",
+            "example" : "65000"
+          },
+          "precoMedio" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço médio de aquisição (custo ÷ saldo, 18 casas).",
+            "example" : "59000"
+          },
+          "saldo" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Quantidade atual.",
+            "example" : "0.025"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Ticker do ativo.",
+            "example" : "BTC"
+          },
+          "valorAtual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Valor atual da posição (saldo × cotação). Nulo sem cotação.",
+            "example" : "1625"
+          },
+          "variacao24hPercentual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Variação da cotação nas últimas 24 horas, em percentual. Nula sem cotação.",
+            "example" : "2.35"
+          }
+        }
+      },
+      "ProblemaApi" : {
+        "type" : "object",
+        "description" : "Resposta padronizada de erro seguindo o formato Problem Details.",
+        "properties" : {
+          "dataHora" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Data e hora UTC em que o erro foi produzido.",
+            "example" : "2026-08-05T20:00:00Z"
+          },
+          "detail" : {
+            "type" : "string",
+            "description" : "Explicação legível do problema.",
+            "example" : "Um ou mais campos possuem valores inválidos."
+          },
+          "erros" : {
+            "type" : "array",
+            "description" : "Erros associados a campos específicos. Presente em falhas de validação.",
+            "items" : {
+              "$ref" : "#/components/schemas/ErroCampo"
+            }
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri",
+            "description" : "Caminho da requisição que gerou o erro.",
+            "example" : "/auth/register"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Código HTTP da resposta.",
+            "example" : 400
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "Título resumido da categoria do erro.",
+            "example" : "Dados inválidos"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri",
+            "description" : "Identificador do tipo de problema.",
+            "example" : "about:blank"
+          }
+        }
+      },
+      "ResumoDaCarteira" : {
+        "type" : "object",
+        "description" : "Resumo da carteira pelas cotações atuais. Valores em USDT, como texto decimal.",
+        "properties" : {
+          "ativos" : {
+            "type" : "array",
+            "description" : "Ativos com saldo positivo, com ou sem cotação.",
+            "items" : {
+              "$ref" : "#/components/schemas/PosicaoDaCarteira"
+            }
+          },
+          "ativosSemCotacao" : {
+            "type" : "array",
+            "description" : "Tickers sem cotação nem valor anterior guardado.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "cotacoesAtualizadasEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Horário da cotação mais antiga usada no resumo, em UTC.",
+            "example" : "2026-12-02T14:30:00Z"
+          },
+          "cotacoesParciais" : {
+            "type" : "boolean",
+            "description" : "Se alguma cotação faltou ou veio de um valor anterior guardado.",
+            "example" : false
+          },
+          "moeda" : {
+            "type" : "string",
+            "description" : "Moeda de todos os valores.",
+            "example" : "USDT"
+          },
+          "pnlNaoRealizado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Lucro ou prejuízo não realizado das posições com cotação disponível.",
+            "example" : "425.3"
+          },
+          "valorTotal" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Valor atual das posições com cotação disponível.",
+            "example" : "3850.75"
+          },
+          "variacao24hPercentual" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Variação estimada da carteira nas últimas 24 horas, em percentual.",
+            "example" : "1.82"
+          },
+          "variacao24hValor" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "A mesma variação de 24 horas, em valor.",
+            "example" : "68.82"
+          }
+        }
+      },
+      "TipoTransacao" : {
+        "type" : "string",
+        "description" : "Tipo da transação.",
+        "enum" : [ "COMPRA", "VENDA" ],
+        "example" : "COMPRA"
+      },
+      "TotaisDaCarteira" : {
+        "type" : "object",
+        "description" : "Totais pelos preços das operações (não pelo preço de mercado, que está no resumo). Valores em USDT, como texto decimal.",
+        "properties" : {
+          "custoDasPosicoes" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Custo das posições abertas, pelo preço pago. Zero depois de vender tudo.",
+            "example" : "25000"
+          },
+          "moeda" : {
+            "type" : "string",
+            "description" : "Moeda dos valores.",
+            "example" : "USDT"
+          },
+          "totalAportado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Soma de todas as compras desde o início. Não diminui com as vendas.",
+            "example" : "50000"
+          },
+          "totalRecebidoEmVendas" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Soma de todas as vendas.",
+            "example" : "20000"
+          }
+        }
+      },
+      "TransacaoDoUsuario" : {
+        "type" : "object",
+        "description" : "Uma compra ou venda registrada. Valores em USDT, como texto decimal.",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Data e hora da operação, em UTC.",
+            "example" : "2026-12-02T17:30:00Z"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Identificador da transação.",
+            "example" : 42
+          },
+          "precoUnitario" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço unitário.",
+            "example" : "64000"
+          },
+          "quantidade" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Quantidade negociada.",
+            "example" : "0.015"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Ticker do ativo.",
+            "example" : "BTC"
+          },
+          "tipo" : {
+            "$ref" : "#/components/schemas/TipoTransacao",
+            "description" : "Tipo da operação.",
+            "example" : "COMPRA"
+          },
+          "valorTotal" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Valor da operação (quantidade × preço unitário).",
+            "example" : "960"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "description" : "Informe o token JWT retornado por POST /auth/login.",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

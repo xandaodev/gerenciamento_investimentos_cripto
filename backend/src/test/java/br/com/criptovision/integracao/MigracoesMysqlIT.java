@@ -131,6 +131,21 @@ class MigracoesMysqlIT {
     }
 
     @Test
+    void historicoDeveTerIndicePorUsuarioDataEId() {
+        // o ddl-auto=validate não confere índices: a garantia da V6 é aqui
+        List<String> colunas = jdbcTemplate.queryForList("""
+            SELECT COLUMN_NAME
+            FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'transacoes'
+              AND INDEX_NAME = 'idx_transacoes_usuario_data_id'
+            ORDER BY SEQ_IN_INDEX
+            """, String.class);
+
+        assertThat(colunas).containsExactly("usuario_id", "data", "id");
+    }
+
+    @Test
     void excluirOUsuarioDiretoNoBancoDeveLevarAsTransacoesJunto() {
         Usuario usuario = usuarioRepository.saveAndFlush(
             new Usuario("conta.cascata", "senha-criptografada")
