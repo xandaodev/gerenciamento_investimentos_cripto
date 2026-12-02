@@ -98,29 +98,31 @@ O CriptoVision mantém um histórico financeiro independente para cada usuário 
 
 ### Cadastro de conta
 
-Uma conta é criada por `POST /auth/register` com login e senha:
+Uma conta é criada por `POST /auth/register` ou, no frontend, por `POST /api/v1/contas`, com login e senha. As regras são as mesmas nos dois caminhos:
 
 - o login é obrigatório, possui de 3 a 100 caracteres e aceita somente letras, números, ponto, hífen e underline;
 - o login é normalizado para letras minúsculas antes de ser salvo;
 - a senha é obrigatória e possui de 8 a 64 caracteres;
 - a senha é armazenada somente como hash BCrypt;
-- um login já cadastrado é rejeitado com `409 Conflict`.
+- um login já cadastrado é rejeitado com `409 Conflict`;
+- o `POST /api/v1/contas` responde `201` só com o login e não abre a sessão: o frontend faz o login em seguida.
 
 ### Login
 
-`POST /auth/login` recebe login e senha e devolve um token JWT válido por 2 horas.
+`POST /auth/login` recebe login e senha e devolve um token JWT válido por 2 horas. O frontend entra por `POST /api/v1/sessao`, que confere a senha do mesmo jeito e abre uma sessão com renovação (veja "Sessão do frontend" abaixo).
 
 Um login inexistente e uma senha incorreta recebem exatamente a mesma resposta, `401 Unauthorized` com a mensagem "Login ou senha inválidos.", e levam um tempo de resposta equivalente. Assim, não é possível descobrir quais logins estão cadastrados tentando entrar.
 
 ### Limite de tentativas
 
-Para frear ataques de força bruta, o login e o cadastro têm limites de tentativas. Os valores padrão são:
+Para frear ataques de força bruta, o login, o cadastro e a renovação da sessão têm limites de tentativas. Os dois caminhos de login (`/auth/login` e `/api/v1/sessao`) dividem os mesmos contadores, e os dois de cadastro (`/auth/register` e `/api/v1/contas`) também: trocar de rota não dá tentativas novas. Os valores padrão são:
 
 | Limite | Padrão | O que conta |
 | --- | --- | --- |
 | Login por IP | 20 por minuto | toda tentativa de login vinda do IP |
 | Falhas por login | 5 em 15 minutos | só as senhas erradas para aquele login |
 | Cadastro por IP | 10 por hora | toda tentativa de cadastro vinda do IP, inclusive as recusadas com `409` |
+| Renovação por IP | 60 por minuto | toda renovação da sessão do frontend vinda do IP |
 
 Regras:
 
@@ -137,17 +139,37 @@ Os limites podem ser ajustados pelas propriedades `seguranca.tentativas.*`.
 
 ### Sessões, logout e troca de senha
 
-- o token JWT vale por 2 horas;
-- `POST /auth/logout` encerra **todas** as sessões do usuário, em todos os dispositivos: nenhum token emitido antes continua válido;
-- `PUT /auth/senha` exige a senha atual e uma nova senha com 8 a 64 caracteres, diferente da atual. Depois da troca, todos os tokens emitidos antes deixam de valer, e a resposta traz um token novo para a sessão atual continuar;
+- o token JWT do `/auth/login` vale por 2 horas;
+- `POST /auth/logout` encerra **todas** as sessões do usuário, em todos os dispositivos: nenhum token emitido antes continua válido, e nenhuma sessão do frontend consegue renovar;
+- `PUT /auth/senha` exige a senha atual e uma nova senha com 8 a 64 caracteres, diferente da atual. Depois da troca, todos os tokens emitidos antes deixam de valer, as sessões do frontend não renovam mais, e a resposta traz um token novo para a sessão atual continuar;
 - uma senha atual errada responde `400` sem revogar nada, mas conta como falha de login: depois de 5 falhas em 15 minutos, a troca de senha e o login daquela conta ficam bloqueados com `429` até a janela fechar.
+
+### Sessão do frontend
+
+O login do frontend (`POST /api/v1/sessao`) devolve dois tokens:
+
+- o **token de acesso**, no corpo, que vale por **10 minutos** e é aceito em todas as rotas, como o do `/auth/login`;
+- o **token de renovação**, num cookie que o JavaScript não lê (`HttpOnly`), só enviado por HTTPS (`Secure`), nunca enviado por outro site (`SameSite=Strict`) e só para as rotas da sessão (`Path=/api/v1/sessao`).
+
+Regras da renovação (`POST /api/v1/sessao/renovacao`):
+
+- cada renovação troca o token de renovação por um novo e devolve um token de acesso novo. O token antigo deixa de valer na hora;
+- um token de renovação vale **7 dias** desde que foi criado. Usar o app renova o prazo, mas uma sessão dura no máximo **30 dias** desde o login, mesmo com uso diário. Depois disso, o usuário entra de novo;
+- **reuso:** apresentar um token que já foi trocado (ou de uma sessão encerrada) encerra a sessão inteira, inclusive o token mais novo, que pode estar com o dono. É o sinal de um cookie copiado: o ladrão e o dono não conseguem os dois continuar. Duas renovações simultâneas do mesmo cookie também contam como reuso, e não há tolerância para isso: o frontend renova uma vez só por vez;
+- a renovação é recusada com `401` (e o cookie apagado) quando o token expirou, foi reusado, a conta foi excluída ou houve logout geral ou troca de senha depois do login. A mensagem é sempre a mesma: "A sessão expirou ou foi encerrada. Entre de novo.";
+- a renovação e o encerramento só são aceitos com o cabeçalho `Origin` do próprio app e o cabeçalho `X-CriptoVision-Sessao: 1`. Sem eles, `403`, sem mexer no cookie. É a proteção contra outro site disparar essas rotas com o cookie do usuário (CSRF). O login confere o `Origin` quando ele vem;
+- o banco guarda só um hash de cada token de renovação, nunca o valor.
+
+`POST /api/v1/sessao/encerramento` encerra só a sessão deste dispositivo e apaga o cookie (`204`, mesmo se não havia sessão). Para encerrar todas, `POST /auth/logout`.
+
+Os registros das sessões ficam no banco até 7 dias depois do prazo máximo de 30 dias (para que o reuso de um token antigo ainda seja reconhecido) e são apagados por uma limpeza diária.
 
 ### Exportação dos dados e exclusão da conta
 
 Os direitos do titular da LGPD (art. 18) funcionam pela própria conta:
 
-- `GET /conta/exportacao` devolve, num arquivo JSON, todos os dados guardados sobre o usuário: o login e todas as transações, em ordem cronológica, com as datas em UTC. O hash da senha e a versão dos tokens não entram;
-- `POST /conta/exclusao` exclui a conta, de forma definitiva, depois de conferir a senha atual. Todas as transações saem junto, todos os tokens deixam de valer e o login fica livre para um novo cadastro. Um token da conta excluída não abre a conta nova, mesmo com o login igual, porque ele carrega o ID da conta. A exclusão não pode ser desfeita: o usuário deve exportar os dados antes, se quiser guardá-los;
+- `GET /conta/exportacao` devolve, num arquivo JSON, todos os dados guardados sobre o usuário: o login, todas as transações, em ordem cronológica, e os registros das sessões do frontend (quando cada token foi criado, até quando valia, quando foi trocado e quando a sessão foi encerrada), com as datas em UTC. O hash da senha, a versão dos tokens e os hashes dos tokens de renovação não entram;
+- `POST /conta/exclusao` exclui a conta, de forma definitiva, depois de conferir a senha atual. Todas as transações e sessões saem junto, todos os tokens deixam de valer e o login fica livre para um novo cadastro. Um token da conta excluída não abre a conta nova, mesmo com o login igual, porque ele carrega o ID da conta. A exclusão não pode ser desfeita: o usuário deve exportar os dados antes, se quiser guardá-los;
 - uma senha errada na exclusão responde `400`, não apaga nada e conta como falha de login, como na troca de senha;
 - os backups cifrados que ainda contêm a conta expiram em até 14 dias no servidor e 30 dias no bucket. Esse prazo é informado na política de privacidade (`docs/POLITICA_DE_PRIVACIDADE.md`, ainda em rascunho).
 

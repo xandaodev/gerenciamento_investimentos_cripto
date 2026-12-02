@@ -9,6 +9,7 @@ import br.com.criptovision.dto.TokenJwtDTO;
 import br.com.criptovision.dto.UsuarioCadastradoDTO;
 import br.com.criptovision.exception.SenhaAtualIncorretaException;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.security.AutenticacaoPorSenha;
 import br.com.criptovision.security.ProtecaoForcaBruta;
 import br.com.criptovision.security.TokenService;
 import br.com.criptovision.service.UsuarioService;
@@ -25,10 +26,6 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -44,18 +41,18 @@ import org.springframework.web.bind.annotation.RestController;
 )
 public class AutenticacaoController {
 
-    private final AuthenticationManager manager;
+    private final AutenticacaoPorSenha autenticacaoPorSenha;
     private final TokenService tokenService;
     private final UsuarioService usuarioService;
     private final ProtecaoForcaBruta protecaoForcaBruta;
 
     public AutenticacaoController(
-        AuthenticationManager manager,
+        AutenticacaoPorSenha autenticacaoPorSenha,
         TokenService tokenService,
         UsuarioService usuarioService,
         ProtecaoForcaBruta protecaoForcaBruta
     ) {
-        this.manager = manager;
+        this.autenticacaoPorSenha = autenticacaoPorSenha;
         this.tokenService = tokenService;
         this.usuarioService = usuarioService;
         this.protecaoForcaBruta = protecaoForcaBruta;
@@ -130,31 +127,12 @@ public class AutenticacaoController {
         @Valid @RequestBody DadosAutenticacao dados,
         HttpServletRequest request
     ) {
-        protecaoForcaBruta.verificarLogin(
-            request.getRemoteAddr(),
-            dados.login()
+        // os mesmos limites e contadores do POST /api/v1/sessao
+        Usuario usuario = autenticacaoPorSenha.autenticar(
+            dados.login(),
+            dados.senha(),
+            request.getRemoteAddr()
         );
-
-        var authenticationToken =
-            new UsernamePasswordAuthenticationToken(
-                dados.login(),
-                dados.senha()
-            );
-
-        Authentication authentication;
-
-        try {
-            authentication = manager.authenticate(authenticationToken);
-        } catch (BadCredentialsException ex) {
-            // login inexistente também chega aqui (o Spring esconde a diferença)
-            protecaoForcaBruta.registrarFalhaDeLogin(dados.login());
-            throw ex;
-        }
-
-        protecaoForcaBruta.registrarLoginComSucesso(dados.login());
-
-        var usuario =
-            (Usuario) authentication.getPrincipal();
 
         var tokenJWT =
             tokenService.gerarToken(usuario);

@@ -21,6 +21,12 @@
     "description" : "Resumo e totais da carteira autenticada.",
     "name" : "Carteira"
   }, {
+    "description" : "Cadastro de contas.",
+    "name" : "Contas"
+  }, {
+    "description" : "Login, renovação e logout do frontend. O token de renovação fica num cookie HttpOnly, que só é enviado para estas rotas.",
+    "name" : "Sessão"
+  }, {
     "description" : "Histórico de compras e vendas do usuário autenticado.",
     "name" : "Transações"
   } ],
@@ -89,6 +95,209 @@
         } ],
         "summary" : "Obter os totais da carteira",
         "tags" : [ "Carteira" ]
+      }
+    },
+    "/api/v1/contas" : {
+      "post" : {
+        "description" : "Cria uma conta com login único e a senha guardada só como hash. Não abre a sessão.",
+        "operationId" : "cadastrarConta",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DadosDaNovaConta"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContaCriada"
+                }
+              }
+            },
+            "description" : "Conta criada."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Login ou senha fora das regras."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "O login já está cadastrado."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Muitos cadastros a partir deste IP. O cabeçalho Retry-After informa em quantos segundos tentar de novo."
+          }
+        },
+        "summary" : "Cadastrar conta",
+        "tags" : [ "Contas" ]
+      }
+    },
+    "/api/v1/sessao" : {
+      "post" : {
+        "description" : "Confere login e senha, com os mesmos limites de tentativas do POST /auth/login, e devolve o token de acesso no corpo. O token de renovação vai no cookie da sessão (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/sessao). Se o cabeçalho Origin vier, ele precisa ser o do app.",
+        "operationId" : "abrirSessao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Credenciais"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessaoAberta"
+                }
+              }
+            },
+            "description" : "Sessão aberta; o cookie vem no Set-Cookie."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Login ou senha ausentes."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Login ou senha inválidos."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Origin de fora do app."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Muitas tentativas a partir deste IP ou para este login. O cabeçalho Retry-After informa em quantos segundos tentar de novo."
+          }
+        },
+        "summary" : "Abrir a sessão (login)",
+        "tags" : [ "Sessão" ]
+      }
+    },
+    "/api/v1/sessao/encerramento" : {
+      "post" : {
+        "description" : "Revoga a sessão do cookie e apaga o cookie. As sessões de outros dispositivos continuam; para encerrar todas, use POST /auth/logout. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1.",
+        "operationId" : "encerrarSessao",
+        "responses" : {
+          "204" : {
+            "description" : "Sessão encerrada, ou nenhuma sessão no cookie. O cookie é apagado."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Sem o Origin do app ou sem o cabeçalho X-CriptoVision-Sessao."
+          }
+        },
+        "summary" : "Encerrar a sessão (logout deste dispositivo)",
+        "tags" : [ "Sessão" ]
+      }
+    },
+    "/api/v1/sessao/renovacao" : {
+      "post" : {
+        "description" : "Lê o cookie da sessão, troca o token de renovação por um novo (o anterior deixa de valer) e devolve um token de acesso novo. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1. Um token já usado encerra a sessão em todos os tokens dela, porque indica um cookie copiado: duas renovações simultâneas do mesmo cookie também contam.",
+        "operationId" : "renovarSessao",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessaoAberta"
+                }
+              }
+            },
+            "description" : "Sessão renovada; o cookie novo vem no Set-Cookie."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Sem sessão válida: cookie ausente, expirado, já usado ou revogado, logout ou troca de senha depois do login, ou conta excluída. O cookie é apagado."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Sem o Origin do app ou sem o cabeçalho X-CriptoVision-Sessao."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Muitas renovações a partir deste IP. O cabeçalho Retry-After informa em quantos segundos tentar de novo."
+          }
+        },
+        "summary" : "Renovar a sessão",
+        "tags" : [ "Sessão" ]
       }
     },
     "/api/v1/transacoes" : {
@@ -454,6 +663,60 @@
   },
   "components" : {
     "schemas" : {
+      "ContaCriada" : {
+        "type" : "object",
+        "description" : "A conta criada. A sessão não é aberta: o frontend faz o login em seguida.",
+        "properties" : {
+          "login" : {
+            "type" : "string",
+            "description" : "Login normalizado da conta.",
+            "example" : "alexandre.dev"
+          }
+        }
+      },
+      "Credenciais" : {
+        "type" : "object",
+        "description" : "Login e senha da conta.",
+        "properties" : {
+          "login" : {
+            "type" : "string",
+            "description" : "Login da conta.",
+            "example" : "alexandre",
+            "minLength" : 1
+          },
+          "senha" : {
+            "type" : "string",
+            "description" : "Senha da conta.",
+            "example" : "SenhaSegura@2026",
+            "minLength" : 1,
+            "writeOnly" : true
+          }
+        },
+        "required" : [ "login", "senha" ]
+      },
+      "DadosDaNovaConta" : {
+        "type" : "object",
+        "description" : "Login e senha da conta a criar.",
+        "properties" : {
+          "login" : {
+            "type" : "string",
+            "description" : "Login único, de 3 a 100 caracteres: letras, números, ponto, hífen e underline. É normalizado para letras minúsculas.",
+            "example" : "alexandre.dev",
+            "maxLength" : 100,
+            "minLength" : 3,
+            "pattern" : "^[a-zA-Z0-9._-]+$"
+          },
+          "senha" : {
+            "type" : "string",
+            "description" : "Senha com 8 a 64 caracteres.",
+            "example" : "SenhaSegura@2026",
+            "maxLength" : 64,
+            "minLength" : 8,
+            "writeOnly" : true
+          }
+        },
+        "required" : [ "login", "senha" ]
+      },
       "DadosDaTransacao" : {
         "type" : "object",
         "description" : "Dados para cadastrar ou alterar uma transação. Valores em USDT, como texto decimal.",
@@ -729,6 +992,23 @@
           }
         }
       },
+      "SessaoAberta" : {
+        "type" : "object",
+        "description" : "Token de acesso, para o cabeçalho Authorization: Bearer. Ele vale por pouco tempo; antes de expirar, o frontend chama a renovação, e o cookie da sessão traz um novo.",
+        "properties" : {
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando o token de acesso expira, em UTC.",
+            "example" : "2026-12-02T17:40:00Z"
+          },
+          "tokenAcesso" : {
+            "type" : "string",
+            "description" : "Token de acesso (JWT). Fica só na memória do frontend, nunca no localStorage.",
+            "example" : "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.exemplo.assinatura"
+          }
+        }
+      },
       "TipoTransacao" : {
         "type" : "string",
         "description" : "Tipo da transação.",
@@ -814,7 +1094,7 @@
     "securitySchemes" : {
       "bearerAuth" : {
         "bearerFormat" : "JWT",
-        "description" : "Informe o token JWT retornado por POST /auth/login.",
+        "description" : "Informe o token JWT retornado por POST /auth/login ou o tokenAcesso de POST /api/v1/sessao.",
         "scheme" : "bearer",
         "type" : "http"
       }

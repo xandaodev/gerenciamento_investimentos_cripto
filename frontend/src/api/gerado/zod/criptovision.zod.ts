@@ -22,6 +22,60 @@ export const ObterTotaisResponse = zod.unknown()
 
 
 /**
+ * Cria uma conta com login único e a senha guardada só como hash. Não abre a sessão.
+ * @summary Cadastrar conta
+ */
+export const cadastrarContaBodyLoginMin = 3;
+export const cadastrarContaBodyLoginMax = 100;
+
+
+export const cadastrarContaBodyLoginRegExp = new RegExp('^[a-zA-Z0-9._-]+$');
+export const cadastrarContaBodySenhaMin = 8;
+export const cadastrarContaBodySenhaMax = 64;
+
+
+
+export const CadastrarContaBody = zod.object({
+  "login": zod.string().min(cadastrarContaBodyLoginMin).max(cadastrarContaBodyLoginMax).regex(cadastrarContaBodyLoginRegExp).describe('Login único, de 3 a 100 caracteres: letras, números, ponto, hífen e underline. É normalizado para letras minúsculas.'),
+  "senha": zod.string().min(cadastrarContaBodySenhaMin).max(cadastrarContaBodySenhaMax).describe('Senha com 8 a 64 caracteres.')
+}).describe('Login e senha da conta a criar.')
+
+export const CadastrarContaResponse = zod.void()
+
+
+/**
+ * Confere login e senha, com os mesmos limites de tentativas do POST /auth/login, e devolve o token de acesso no corpo. O token de renovação vai no cookie da sessão (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/sessao). Se o cabeçalho Origin vier, ele precisa ser o do app.
+ * @summary Abrir a sessão (login)
+ */
+export const abrirSessaoBodyLoginMin = 1;
+
+export const abrirSessaoBodySenhaMin = 1;
+
+
+
+export const AbrirSessaoBody = zod.object({
+  "login": zod.string().min(abrirSessaoBodyLoginMin).describe('Login da conta.'),
+  "senha": zod.string().min(abrirSessaoBodySenhaMin).describe('Senha da conta.')
+}).describe('Login e senha da conta.')
+
+export const AbrirSessaoResponse = zod.unknown()
+
+
+/**
+ * Revoga a sessão do cookie e apaga o cookie. As sessões de outros dispositivos continuam; para encerrar todas, use POST /auth/logout. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1.
+ * @summary Encerrar a sessão (logout deste dispositivo)
+ */
+export const EncerrarSessaoResponse = zod.void()
+
+
+/**
+ * Lê o cookie da sessão, troca o token de renovação por um novo (o anterior deixa de valer) e devolve um token de acesso novo. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1. Um token já usado encerra a sessão em todos os tokens dela, porque indica um cookie copiado: duas renovações simultâneas do mesmo cookie também contam.
+ * @summary Renovar a sessão
+ */
+export const RenovarSessaoResponse = zod.unknown()
+
+
+/**
  * Uma página do histórico, da mais nova para a mais antiga, com filtros opcionais por ticker, tipo e período.
  * @summary Listar transações
  */

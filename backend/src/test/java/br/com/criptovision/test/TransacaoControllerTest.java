@@ -3,6 +3,7 @@ package br.com.criptovision.test;
 import br.com.criptovision.controller.TransacaoController;
 import br.com.criptovision.exception.GlobalExceptionHandler;
 import br.com.criptovision.observabilidade.MetricasCriptoVision;
+import br.com.criptovision.security.CookieDeSessao;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
@@ -77,7 +78,8 @@ public class TransacaoControllerTest {
         mockMvc = MockMvcBuilders
             .standaloneSetup(controller)
             .setControllerAdvice(new GlobalExceptionHandler(
-                new MetricasCriptoVision(new SimpleMeterRegistry())
+                new MetricasCriptoVision(new SimpleMeterRegistry()),
+                org.mockito.Mockito.mock(CookieDeSessao.class)
             ))
             .setValidator(validator).setCustomArgumentResolvers(
                 new AuthenticationPrincipalArgumentResolver()

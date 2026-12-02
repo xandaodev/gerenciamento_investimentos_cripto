@@ -118,6 +118,7 @@ br.com.criptovision
 
 ### `config`
 
+* `AgendamentoConfiguration`: liga o `@EnableScheduling`. O único job agendado é a limpeza diária das sessões (`LimpezaDeSessoes`, veja "Sessão do frontend" na seção 6);
 * `CotacaoConfiguration`: expõe um bean `Clock` (UTC), injetado onde há lógica dependente de tempo, o que permite controlar o tempo nos testes;
 * `OpenApiConfiguration`: metadados do Swagger, tags, o esquema de segurança `bearerAuth` e os dois grupos do OpenAPI: `v1` (`/api/v1/**`, em `/v3/api-docs/v1`, com servidor relativo `/` e só as tags usadas) e `atual` (o resto, em `/v3/api-docs/atual`). O `/v3/api-docs` sem grupo continua com tudo.
 
@@ -136,7 +137,9 @@ Classes atuais:
 Em `controller.v1`, o contrato do frontend novo (`/api/v1`, decisão A do `PLANO_ETAPAS.md`), sobre os mesmos services:
 
 * `CarteiraV1Controller`: `/api/v1/carteira/resumo` e `/api/v1/carteira/totais`;
-* `TransacaoV1Controller`: `/api/v1/transacoes`, com listagem paginada e filtros, e o CRUD.
+* `TransacaoV1Controller`: `/api/v1/transacoes`, com listagem paginada e filtros, e o CRUD;
+* `SessaoV1Controller`: `/api/v1/sessao` (login), `/renovacao` e `/encerramento`, a sessão do frontend com o token de renovação em cookie;
+* `ContaV1Controller`: `/api/v1/contas`, o cadastro, com as regras e o limite do `/auth/register`.
 
 Os controllers v1 usam injeção por construtor e nunca devolvem entidades.
 
@@ -173,7 +176,7 @@ Classes atuais:
 * `AportePorMoedaProjection`;
 * `ProblemaApiDTO` e `ErroCampoDTO` (usados para documentar no Swagger o formato das respostas de erro).
 
-Em `dto.v1`, os records do `/api/v1` (`ResumoCarteiraV1DTO`, `PosicaoV1DTO`, `TotaisCarteiraV1DTO`, `TransacaoV1DTO`, `PaginaTransacoesV1DTO` e `TransacaoV1RequestDTO`) e a anotação `@DecimalTexto`. Ela faz todo `BigDecimal` trafegar como string decimal (`"64000.5"`): na saída, em notação comum e sem zeros à direita (`DecimalTextoJson.formatar`); na entrada, só texto no formato `^-?\d+(\.\d+)?$`, e um número JSON responde 400. Cada campo também tem `@Schema(type = "string", format = "decimal")`, e o `DecimaisComoTextoV1Test` falha se faltar um dos dois. Os nomes dos schemas do v1 não repetem os dos endpoints atuais (`ResumoDaCarteira`, `PosicaoDaCarteira`, `TotaisDaCarteira`, `TransacaoDoUsuario`, `PaginaDeTransacoes`, `DadosDaTransacao`).
+Em `dto.v1`, os records do `/api/v1` (`ResumoCarteiraV1DTO`, `PosicaoV1DTO`, `TotaisCarteiraV1DTO`, `TransacaoV1DTO`, `PaginaTransacoesV1DTO` e `TransacaoV1RequestDTO`) e a anotação `@DecimalTexto`. Ela faz todo `BigDecimal` trafegar como string decimal (`"64000.5"`): na saída, em notação comum e sem zeros à direita (`DecimalTextoJson.formatar`); na entrada, só texto no formato `^-?\d+(\.\d+)?$`, e um número JSON responde 400. Cada campo também tem `@Schema(type = "string", format = "decimal")`, e o `DecimaisComoTextoV1Test` falha se faltar um dos dois. Os nomes dos schemas do v1 não repetem os dos endpoints atuais (`ResumoDaCarteira`, `PosicaoDaCarteira`, `TotaisDaCarteira`, `TransacaoDoUsuario`, `PaginaDeTransacoes`, `DadosDaTransacao`, `Credenciais`, `SessaoAberta`, `DadosDaNovaConta`, `ContaCriada`). Os records com senha ou token (`CredenciaisV1DTO`, `NovaContaV1DTO`, `SessaoV1DTO`) sobrescrevem o `toString`, para que o valor nunca vá para um log.
 
 ### `exception`
 
@@ -193,6 +196,8 @@ Classes atuais:
 * `BancoDeDadosException`;
 * `SenhaDeConfirmacaoIncorretaException`;
 * `ContaInexistenteException`;
+* `SessaoInvalidaException` (`401`, e a resposta apaga o cookie da sessão);
+* `RequisicaoDeSessaoRecusadaException` (`403`, sem o `Origin` do app ou sem o cabeçalho próprio da sessão);
 * `GlobalExceptionHandler`.
 
 ### Formato e status das respostas de erro
@@ -219,7 +224,8 @@ O campo `erros` aparece somente em falhas de validação de campos. O `requestId
 O `GlobalExceptionHandler` utiliza os seguintes status:
 
 - `400 Bad Request`: campos inválidos, corpo ilegível, parâmetro ausente ou com tipo inválido, ticker inválido, saldo insuficiente ou `IllegalArgumentException`;
-- `401 Unauthorized`: login ou senha inválidos;
+- `401 Unauthorized`: login ou senha inválidos, ou renovação sem sessão válida (com o cookie apagado);
+- `403 Forbidden`: renovação, encerramento ou login da sessão do frontend vindos de fora do app (proteção contra CSRF);
 - `404 Not Found`: transação inexistente ou pertencente a outro usuário, ou rota inexistente;
 - `405 Method Not Allowed`: método HTTP não aceito pela rota;
 - `409 Conflict`: login já cadastrado, ou alteração/exclusão que tornaria o histórico inconsistente;
@@ -255,7 +261,8 @@ Contém as interfaces de acesso ao banco.
 Classes atuais:
 
 * `TransacaoRepository`;
-* `UsuarioRepository`.
+* `UsuarioRepository`;
+* `SessaoRefreshRepository`.
 
 ### `security`
 
@@ -267,7 +274,11 @@ Classes atuais:
 * `SecurityFilter`;
 * `TokenService`;
 * `AutenticacaoService`;
-* `AutenticacaoEntryPoint`.
+* `AutenticacaoEntryPoint`;
+* `AutenticacaoPorSenha`: o login com a proteção contra força bruta, usado pelo `/auth/login` e pelo `/api/v1/sessao`, para os dois terem os mesmos contadores;
+* `CorsProperties`, `TentativasProperties` e `SessaoProperties`: as propriedades validadas na subida (as origens das duas primeiras listas passam por `OrigensHttp`);
+* `ProtecaoForcaBruta` e `LimiteDeTentativas`: os limites de tentativas;
+* `SessaoService`, `TokenDeRenovacao`, `CookieDeSessao`, `ProtecaoCsrfDaSessao` e `LimpezaDeSessoes`: a sessão do frontend (veja a seção 6).
 
 ### `service`
 
@@ -346,6 +357,25 @@ Não existem diferentes níveis de permissão neste momento.
 
 Um usuário pode possuir várias transações, enquanto cada transação pertence a exatamente um usuário. O usuário associado à operação é definido pela aplicação a partir do contexto de segurança, e não por um campo enviado pelo cliente.
 
+## 4.5 Sessão de renovação
+
+A classe `SessaoRefresh` é uma entidade JPA persistida na tabela `sessoes_refresh` (V7). Cada linha é um token de renovação da sessão do frontend:
+
+```text
+id
+usuario            (FK com ON DELETE CASCADE)
+familia            (UUID do login; as renovações ficam na mesma família)
+hashToken          (SHA-256 do token, único; o valor do token nunca é gravado)
+versaoToken        (a versão dos tokens do usuário quando a família nasceu)
+criadaEm
+expiraEm           (7 dias depois de criada, sem passar de familiaExpiraEm)
+familiaExpiraEm    (30 dias depois do login)
+usadaEm            (quando o token foi trocado por outro)
+revogadaEm         (quando a família foi encerrada)
+```
+
+As regras ficam na entidade, com os instantes passados por quem chama: `abrir` cria a família de um login, `situacao` diz se o token está válido, expirado, de uma versão antiga ou é reuso (já usado ou revogado), e `girar` marca o uso e devolve o próximo token da mesma família. Não há IP nem navegador, por minimização.
+
 ---
 
 ## 4.3 Carteira
@@ -419,9 +449,10 @@ V3__aumenta_precisao_valores_cripto.sql  quantidade e preço com DECIMAL(38, 18)
 V4__adiciona_versao_token.sql            versão dos tokens do usuário (revogação)
 V5__exclui_transacoes_com_o_usuario.sql  FK fk_transacoes_usuario com ON DELETE CASCADE
 V6__indice_historico_por_usuario.sql     índice (usuario_id, data, id) em transacoes
+V7__cria_sessoes_refresh.sql             tabela sessoes_refresh (sessão do frontend)
 ```
 
-O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5 e o índice da V6 direto no `information_schema`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
+O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
 
 O Hibernate apenas valida o schema criado pelo Flyway:
 
@@ -436,6 +467,7 @@ As entidades persistidas atualmente são:
 ```text
 Usuario
 Transacao
+SessaoRefresh
 ```
 
 Os objetos `Carteira` e `Moeda` existem apenas durante a execução dos cálculos.
@@ -458,6 +490,8 @@ O `UsuarioRepository` oferece:
 * busca de usuário pelo login, que devolve `Optional<Usuario>`;
 * verificação de existência de um login.
 
+O `SessaoRefreshRepository` oferece a busca do ID do usuário pelo hash (sem trava, antes da transação), a busca do token pelo hash com `SELECT ... FOR UPDATE` (`bloquearPorHash`), a revogação de uma família num único `UPDATE`, a exclusão das famílias expiradas e das sessões de um usuário, e a listagem das sessões de um usuário, para a exportação.
+
 ### Ordenação do histórico
 
 As consultas utilizadas pelo `CarteiraService` recuperam somente as transações do usuário autenticado e solicitam ordenação crescente por `data` e, em caso de empate, por `id`.
@@ -479,7 +513,13 @@ As rotas públicas são:
 ```http
 POST /auth/register
 POST /auth/login
+POST /api/v1/contas
+POST /api/v1/sessao
+POST /api/v1/sessao/renovacao
+POST /api/v1/sessao/encerramento
 ```
+
+A renovação e o encerramento são públicos para o Spring Security porque autenticam pelo cookie da sessão, com a proteção contra CSRF descrita em "Sessão do frontend".
 
 As rotas do Swagger (`/swagger-ui.html`, `/swagger-ui/**` e `/v3/api-docs/**`) também são públicas.
 
@@ -531,7 +571,7 @@ Quando o login não existe, o `AutenticacaoService` lança `UsernameNotFoundExce
 
 ### Proteção contra força bruta
 
-O `AutenticacaoController` consulta o `ProtecaoForcaBruta` antes de autenticar ou cadastrar:
+O `AutenticacaoController` e o `SessaoV1Controller` autenticam pelo `AutenticacaoPorSenha`, que consulta o `ProtecaoForcaBruta` antes de conferir a senha; o `AutenticacaoController` e o `ContaV1Controller` consultam o limite de cadastro. Os dois logins e os dois cadastros dividem os mesmos contadores:
 
 ```text
 POST /auth/login
@@ -546,7 +586,7 @@ Senha errada → registra uma falha do login → 401
 Sucesso      → zera as falhas do login     → token
 ```
 
-No cadastro, só o limite de cadastro por IP é consultado. Quando um limite é atingido, o controller lança `TentativasExcedidasException`, que o `GlobalExceptionHandler` transforma em `429 Too Many Requests` com Problem Details e o cabeçalho `Retry-After`. As regras e os valores padrão estão em `docs/BUSINESS_RULES.md`. Os limites vêm do record `TentativasProperties` (`seguranca.tentativas.*`), que impede a aplicação de subir se algum valor estiver ausente ou inválido.
+No cadastro, só o limite de cadastro por IP é consultado. A renovação da sessão tem um limite próprio por IP (`renovacao-por-ip`). Quando um limite é atingido, o controller lança `TentativasExcedidasException`, que o `GlobalExceptionHandler` transforma em `429 Too Many Requests` com Problem Details e o cabeçalho `Retry-After`. As regras e os valores padrão estão em `docs/BUSINESS_RULES.md`. Os limites vêm do record `TentativasProperties` (`seguranca.tentativas.*`), que impede a aplicação de subir se algum valor estiver ausente ou inválido.
 
 Cada limite é um `LimiteDeTentativas`: um contador por chave (IP ou login normalizado) em janela fixa, com o tempo vindo do `Clock`. Detalhes de implementação:
 
@@ -569,7 +609,7 @@ O token é assinado com HMAC-SHA256 usando o segredo `JWT_SECRET` e contém:
 | `sub` | o login do usuário |
 | `conta` | o ID da conta no momento da emissão |
 | `versao` | a versão dos tokens do usuário no momento da emissão |
-| `iat` / `exp` | a emissão e a expiração, 2 horas depois |
+| `iat` / `exp` | a emissão e a expiração: 2 horas depois no `/auth/login`, 10 minutos depois no `/api/v1/sessao` |
 
 O `TokenService` só aceita tokens com esse emissor, essa audiência e as claims `conta` e `versao`, com o tempo vindo do `Clock`. Na inicialização, ele exige um `JWT_SECRET` de ao menos 32 bytes, o mínimo para o HMAC-SHA256 (RFC 7518), e recusa o valor de exemplo do `.env.example`. Com um segredo fraco, a aplicação não sobe.
 
@@ -577,13 +617,13 @@ O `TokenService` só aceita tokens com esse emissor, essa audiência e as claims
 
 O `ContaController` (`/conta`) atende os direitos do titular da LGPD. A política de privacidade, ainda em rascunho, está em `docs/POLITICA_DE_PRIVACIDADE.md`.
 
-* `GET /conta/exportacao` devolve um JSON com a conta (login) e todas as transações em ordem cronológica, com as datas em UTC e o fuso explícito, para download (`Content-Disposition: attachment`). Ficam de fora o hash da senha e a versão dos tokens.
+* `GET /conta/exportacao` devolve um JSON com a conta (login), todas as transações em ordem cronológica e as sessões do frontend guardadas (família, criação, expirações, uso e revogação), com as datas em UTC e o fuso explícito, para download (`Content-Disposition: attachment`). Ficam de fora o hash da senha, a versão dos tokens e o hash dos tokens de renovação.
 * `POST /conta/exclusao` recebe `{"senhaAtual": "..."}` e exclui a conta de forma definitiva. É um `POST`, e não um `DELETE`, porque leva corpo. O `ContaService`:
     1. bloqueia o usuário com `bloquearPorId` (`SELECT ... FOR UPDATE`, a primeira consulta, como nas operações de transação);
     2. confere a senha;
-    3. apaga as transações num único `DELETE` (`excluirTodasDoUsuario`) e depois o usuário.
+    3. apaga as transações e as sessões, cada uma num único `DELETE` (`excluirTodasDoUsuario`), e depois o usuário.
 
-  A FK com `ON DELETE CASCADE` (V5) garante o mesmo numa exclusão feita direto no banco. A senha errada responde `400` e conta como falha de login na `ProtecaoForcaBruta`, como na troca de senha. O log registra só o ID da conta excluída, nunca o login.
+  As FKs com `ON DELETE CASCADE` (V5 e V7) garantem o mesmo numa exclusão feita direto no banco. A senha errada responde `400` e conta como falha de login na `ProtecaoForcaBruta`, como na troca de senha. O log registra só o ID da conta excluída, nunca o login.
 
 Uma requisição que já estava em andamento quando a conta foi excluída, como uma transação esperando o bloqueio, não encontra mais o usuário no `bloquearPorId`. Ela recebe `ContaInexistenteException` e responde `401`, como um token de conta inexistente. Antes, isso virava um `IllegalStateException` e um `500`.
 
@@ -600,9 +640,56 @@ Cada usuário tem uma `versao_token` (migration `V4`). O token carrega a versão
 
 As duas operações leem o usuário com `SELECT ... FOR UPDATE` (`UsuarioRepository.bloquearPorId`), para que um logout e uma troca de senha simultâneos não percam o incremento um do outro.
 
-O logout encerra todas as sessões, e não só a do dispositivo atual. Revogar um token específico exigiria guardar os identificadores dos tokens revogados até a expiração deles.
+O `POST /auth/logout` encerra todas as sessões, e não só a do dispositivo atual: incrementar a versão também derruba os tokens de renovação da sessão do frontend. Para encerrar só o dispositivo atual, o frontend usa o `POST /api/v1/sessao/encerramento`.
 
-**Refresh token: avaliado e não adotado por enquanto.** Ele permitiria tokens de acesso mais curtos sem pedir login a cada 2 horas. Em troca, exigiria guardar os refresh tokens no banco, rotacioná-los a cada uso e detectar reuso para encerrar a família de tokens roubada. Com tokens de 2 horas e revogação pela versão, o ganho não compensa agora. Se o frontend precisar de sessões longas, este é o próximo passo.
+~~**Refresh token: avaliado e não adotado por enquanto.**~~ Decisão revertida na etapa 2.2 (decisões B, M e AC do `PLANO_ETAPAS.md`): o frontend novo precisa de sessões longas sem guardar um token de 2 horas em JavaScript. O que o #9 apontava como custo (guardar os tokens no banco, girá-los a cada uso e detectar o reuso) é o que a "Sessão do frontend", abaixo, implementa. O `/auth/login` e o token de 2 horas continuam, para o Carteira Geral e para quem usa a API direto.
+
+### Sessão do frontend
+
+O frontend não guarda token em `localStorage`. O login (`POST /api/v1/sessao`) devolve um token de acesso curto no corpo, que o frontend guarda só na memória, e um token de renovação num cookie que o JavaScript não lê:
+
+```text
+POST /api/v1/sessao            login e senha → { tokenAcesso, expiraEm } + Set-Cookie
+        ↓ (token de acesso no Authorization: Bearer, 10 minutos)
+POST /api/v1/sessao/renovacao  cookie → token de acesso novo + cookie novo (o anterior deixa de valer)
+        ↓
+POST /api/v1/sessao/encerramento  cookie → família revogada + cookie apagado
+```
+
+**Token de acesso.** É o mesmo JWT do `/auth/login` (as mesmas claims, aceito em todas as rotas pelo `SecurityFilter`), com validade de 10 minutos (`sessao.validade-acesso`). O `TokenService.emitir` recebe a validade, e o `expiraEm` da resposta é o `exp` do token.
+
+**Token de renovação.** 256 bits do `SecureRandom` em base64url (43 caracteres, `TokenDeRenovacao`). O banco guarda só o SHA-256 (`sessoes_refresh.hash_token`): um vazamento do banco não entrega sessões. Cada login abre uma família. Cada token vale 7 dias (`sessao.validade-renovacao`), contados da criação, e a família vale no máximo 30 dias desde o login (`sessao.validade-maxima`), mesmo com uso contínuo (decisão AC).
+
+**Rotação.** A renovação, no `SessaoService`:
+
+1. confere o formato do cookie e busca o ID do usuário pelo hash, fora da transação;
+2. abre a transação com `bloquearPorId` (`SELECT ... FOR UPDATE` no usuário) como primeira consulta, como o logout, a troca de senha, a exclusão da conta e as transações: a ordem das travas é sempre usuário e depois sessão, sem deadlock entre elas;
+3. trava o token com `bloquearPorHash` (`SELECT ... FOR UPDATE`), uma leitura que sempre vê o último commit;
+4. decide pela `situacao` do token:
+    * válido: marca `usada_em`, cria o próximo token na mesma família e devolve um token de acesso novo;
+    * já usado ou revogado (**reuso**): revoga a família inteira, faz o commit e só então responde `401`, com o cookie apagado, um `WARN` no log (família e ID da conta, nunca o token) e a métrica `criptovision.sessoes.reuso`, sem tag;
+    * de uma versão antiga (logout geral ou troca de senha depois do login): revoga a família e responde `401`;
+    * expirado, desconhecido ou de uma conta excluída: `401`.
+
+Duas renovações simultâneas do mesmo cookie: a segunda espera a trava, encontra o token já usado e é reuso, então as duas sessões caem. Não há janela de tolerância (decisão AB): uma resposta de renovação perdida na rede também derruba a sessão, e o usuário entra de novo.
+
+**Revogações.** As de hoje valem para a renovação sem código extra: a família guarda a `versao_token` do usuário de quando nasceu, e a renovação recusa a família se a versão mudou. A exclusão da conta apaga as sessões (e a FK tem `ON DELETE CASCADE`). O encerramento revoga só a família do cookie, inclusive se o token já foi usado, e responde `204` mesmo sem sessão, porque o objetivo já está cumprido.
+
+**Cookie.** O `CookieDeSessao` monta:
+
+```http
+Set-Cookie: __Secure-cv_refresh=<token>; Path=/api/v1/sessao; Max-Age=<segundos até expirar>; Expires=...; Secure; HttpOnly; SameSite=Strict
+```
+
+O `Path` faz o navegador mandar o cookie só para as rotas da sessão. O prefixo `__Secure-` obriga o `Secure`. `__Host-` não serve, porque exige `Path=/`. Com `SESSAO_COOKIE_SEGURO=false`, o cookie perde o `Secure` e o prefixo (`cv_refresh`), só para um navegador que não aceite cookie seguro em `http://localhost` (Chrome e Firefox aceitam). A aplicação não sobe assim com `server.forward-headers-strategy` diferente de `none`, o sinal de que ela roda atrás de um proxy.
+
+**CSRF.** O `SameSite=Strict` já impede outro site de enviar o cookie, e a `ProtecaoCsrfDaSessao` acrescenta duas exigências na renovação e no encerramento: o cabeçalho `Origin` precisa ser uma das origens do app (`sessao.origens`, de `SESSAO_ORIGENS`) e o cabeçalho `X-CriptoVision-Sessao: 1` precisa vir. Um formulário de outro site não consegue mandar um cabeçalho próprio, e um `fetch` com ele exige um preflight que o CORS recusa. Sem uma das duas, `403` em Problem Details, e o cookie fica. O login confere o `Origin` só quando ele vem (fora do navegador não há), contra login CSRF, antes de conferir a senha. Uma origem que nem o CORS aceita é recusada antes, pelo próprio filtro de CORS do Spring (`403` sem corpo). O CORS continua sem `allowCredentials`: o frontend chama a API na mesma origem.
+
+**Limite.** A renovação tem limite por IP (`seguranca.tentativas.renovacao-por-ip`, 60 por minuto), com `429` e `Retry-After`. A recusa não gasta o token.
+
+**Limpeza.** O `LimpezaDeSessoes` roda todo dia às 04:30 UTC (`sessao.limpeza-cron`) e apaga as famílias cujo prazo máximo passou há mais de 7 dias (`sessao.retencao-apos-expirar`). Até lá, um token antigo ainda é reconhecido como reuso. Uma falha da limpeza vai para o log como `ERROR` e para a métrica `criptovision.erros.internos`. Os perfis de teste desligam o agendamento (`sessao.limpeza-cron=-`) e chamam `SessaoService.excluirFamiliasExpiradas` direto.
+
+**OSIV.** Com o `open-in-view` padrão, o usuário autenticado no login já está no contexto de persistência quando o `abrir` o trava, e o `bloquearPorId` devolve a mesma instância sem reler a versão. Se um logout cair entre a senha e o `abrir`, a família nasce com a versão antiga e a primeira renovação a recusa: a falha é para o lado seguro.
 
 O cliente deve enviar o token nas próximas requisições:
 
@@ -645,7 +732,7 @@ Em produção, a variável deve conter só o domínio do frontend. As origens in
 
 O record `CorsProperties` valida a lista na inicialização. Ele remove espaços, barras finais e repetições, e impede a aplicação de subir quando a lista está vazia ou quando uma origem não tem o formato do cabeçalho `Origin` (esquema `http` ou `https`, host e porta opcional): sem esquema, com caminho, com query ou com o curinga `*`. A mensagem de erro mostra a origem inválida como foi digitada. Sem essa validação, uma origem mal escrita não casaria com nenhuma requisição, e o frontend falharia sem explicação.
 
-Os métodos permitidos são `GET`, `POST`, `PUT`, `DELETE` e `OPTIONS`. As respostas de erro, como o `401`, também levam o cabeçalho `Access-Control-Allow-Origin`, para que o frontend consiga ler o Problem Details. Requisições de origens não autorizadas recebem `403`.
+Os métodos permitidos são `GET`, `POST`, `PUT`, `DELETE` e `OPTIONS`. O CORS não tem `allowCredentials`, e o `CorsOrigensPadraoHttpTest` trava isso: nenhum outro site lê, com o cookie da sessão, uma resposta da API. As respostas de erro, como o `401`, também levam o cabeçalho `Access-Control-Allow-Origin`, para que o frontend consiga ler o Problem Details. Requisições de origens não autorizadas recebem `403`.
 
 ---
 
@@ -998,6 +1085,10 @@ POST   /api/v1/transacoes
 GET    /api/v1/transacoes/{id}
 PUT    /api/v1/transacoes/{id}
 DELETE /api/v1/transacoes/{id}
+POST   /api/v1/contas                 (público)
+POST   /api/v1/sessao                 (público: login)
+POST   /api/v1/sessao/renovacao       (cookie da sessão)
+POST   /api/v1/sessao/encerramento    (cookie da sessão)
 ```
 
 Contrato do frontend novo, ao lado dos endpoints acima, que não mudam (o Carteira Geral consome `/auth/login` e `/carteira/resumo`). Os cálculos e as regras são os mesmos; muda a forma:
@@ -1007,7 +1098,8 @@ Contrato do frontend novo, ao lado dos endpoints acima, que não mudam (o Cartei
 * nenhuma entidade na resposta;
 * o resumo traz, por ativo, o `custoTotal` exato (as simulações do front partem dele, decisão F) e a variação de 24 horas também em valor (`variacao24hValor`);
 * a listagem é paginada (`pagina` a partir de 0, `tamanho` de 1 a 100, padrão 20), da mais nova para a mais antiga, com filtros opcionais: `ticker` (normalizado como no cadastro), `tipo`, `de` (inclusivo) e `ate` (exclusivo), estes em ISO 8601 com fuso;
-* `POST` responde 201 com `Location: /api/v1/transacoes/{id}`.
+* `POST` responde 201 com `Location: /api/v1/transacoes/{id}`;
+* o cadastro responde 201 só com o login, sem abrir a sessão: o frontend chama o login em seguida. A sessão está descrita em "Sessão do frontend" na seção 6.
 
 O caminho é literal: os Caddyfiles repassam `/api/*` sem tirar o prefixo, e o front chama a mesma origem.
 
@@ -1121,6 +1213,8 @@ Há dois modos de execução:
 | --- | --- | --- |
 | `docker compose up --build` | desenvolvimento | API em `http://localhost:8080` e MySQL em `localhost:3307`, sem HTTPS |
 | `docker compose --profile producao up -d --build` | produção (VPS) | Caddy em `80` e `443`, com HTTPS no domínio de `DOMINIO` |
+
+O Compose monta `SESSAO_ORIGENS` a partir de `DOMINIO_APP` (`https://DOMINIO_APP`) ou, sem ele, usa o frontend local (`http://localhost:5173`), sem variável nova no `.env`.
 
 Em ambos os modos, as portas da API e do MySQL são publicadas só em `127.0.0.1`. Na VPS, o único acesso de fora é pelo Caddy. Isso importa porque o Docker publica portas por fora do firewall do sistema (`ufw`). Na VPS, definir `COMPOSE_PROFILES=producao` no `.env` faz os comandos do Compose incluírem o Caddy sem o `--profile`.
 
@@ -1280,7 +1374,8 @@ Além das métricas que o Spring já publica (`http_server_requests`, com o stat
 | Métrica | Tag | Quando sobe |
 | --- | --- | --- |
 | `criptovision.erros.internos` | `excecao` (tipo da exceção) | toda resposta `500`, inclusive `HistoricoInconsistenteException` |
-| `criptovision.tentativas.bloqueadas` | `limite` (`login-por-ip`, `falhas-por-login`, `cadastro-por-ip`) | toda recusa `429` da proteção contra força bruta |
+| `criptovision.tentativas.bloqueadas` | `limite` (`login-por-ip`, `falhas-por-login`, `cadastro-por-ip`, `renovacao-por-ip`) | toda recusa `429` da proteção contra força bruta |
+| `criptovision.sessoes.reuso` | nenhuma | todo reuso de um token de renovação (a família inteira é revogada): sinal de cookie copiado |
 | `criptovision.cotacoes.provedor.indisponivel` | `resultado` (`cotacao_anterior`, `sem_cotacao`) | toda falha da Binance, pelo que a API fez: usou uma cotação anterior ou ficou sem cotação |
 
 As tags nunca levam IDs, tickers ou logins, para que o número de séries não cresça sem limite. Ticker desconhecido (`400`) não conta como falha do provedor.
@@ -1333,6 +1428,8 @@ Principais grupos:
     * a recusa com a senha errada ou ausente, sem apagar nada, e o bloqueio por força bruta;
 * `CadastroUsuarioHttpTest`, `PadronizacaoErrosHttpTest` e `OpenApiDocumentationTest` para o cadastro, o login, o formato dos erros e a documentação;
 * `ContratoCarteiraGeralHttpTest` para o contrato lido pelo Carteira Geral, outro projeto do autor: o campo `token` do `POST /auth/login` e, no `GET /carteira/resumo`, `valorTotalCarteira` e `variacao24hCarteira` como números, `cotacoesAtualizadasEm` em ISO 8601 e `cotacoesParciais` como booleano.
+* `SessaoRefreshTest` (regras da entidade: validade de 7 dias, prazo de 30 dias da família, rotação, reuso e versão), `TokenDeRenovacaoTest` (tamanho, unicidade, vetor conhecido do SHA-256 e formato do cookie) e `SessaoPropertiesTest` (validação de `sessao.*`, atributos do cookie, o cookie sem `Secure` e a recusa de subir assim atrás de um proxy);
+* `SessaoV1HttpTest`, que verifica por `MockMvc`, com um relógio ajustável no contexto: o cadastro sem sessão e o limite dividido com o `/auth/register`; o login com o cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path`), só o hash no banco, o token de acesso valendo nas rotas novas e antigas e expirando em 10 minutos; os contadores de falhas divididos com o `/auth/login`; a rotação; o reuso derrubando a família inteira, com a métrica; a validade de 7 dias renovada a cada uso e o prazo de 30 dias; o logout geral, a troca de senha e a exclusão da conta derrubando a renovação; o `403` sem `Origin`, com `Origin` de fora ou sem o cabeçalho próprio, sem gastar o token; o `429` da renovação; o encerramento de um dispositivo só; a limpeza; e as sessões na exportação, sem hash;
 * `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.
 
 Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada dentro de `backend/` com:
@@ -1353,7 +1450,8 @@ Grupos atuais:
 
 * `BackupMysqlIT`, que constrói a imagem de `backup/Dockerfile` (em `../backup`, porque o Maven roda em `backend/`) e verifica, contra um MySQL que exige TLS e um bucket S3 de teste (`rclone serve s3`): que o backup chega cifrado ao servidor e ao bucket, sem nenhum texto do banco legível; o teste de restauração num MySQL temporário; a restauração com os valores de 18 casas exatos; a exigência de `--confirmar`; a recusa de uma senha errada; a restauração a partir do bucket quando o servidor perdeu os arquivos; e a recusa de rodar sem `BACKUP_SENHA`;
 * `ConexaoSeguraMysqlIT`, que verifica que o pool da aplicação conecta com TLS num MySQL que exige transporte seguro e que uma conexão sem TLS é recusada. O container dos testes roda com `--require-secure-transport=ON`, e a aplicação conecta com `sslMode=REQUIRED` e sem `allowPublicKeyRetrieval`, como no `docker-compose.yml`;
-* `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala) e que valores no limite da validação são gravados e lidos sem perda;
+* `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala), que valores no limite da validação são gravados e lidos sem perda e, na `sessoes_refresh`, o `ascii_bin`, o `DATETIME(6)`, os nulos, o hash único e o `CASCADE`;
+* `RenovacaoConcorrenteMysqlIT`, com duas renovações do mesmo cookie: uma determinística, em que a segunda espera (no `PROCESSLIST`) a trava da primeira e depois encontra o token usado, e uma corrida real repetida 10 vezes. Em todas, só uma renovação passa, a outra é reuso, e o token que a vencedora criou também cai;
 * `ConcorrenciaTransacoesMysqlIT`, que executa o mesmo cenário do `ConcorrenciaTransacoesTest` (os dois herdam de `CenarioConcorrenciaTransacoes`) sob o REPEATABLE READ do InnoDB. Só ele detecta uma leitura comum feita antes do `SELECT ... FOR UPDATE`, porque o H2 não reproduz o snapshot de leitura do MySQL.
 
 Esses testes exigem Docker e rodam na fase `verify` do Maven, pelo plugin failsafe, também dentro de `backend/`:
@@ -1374,7 +1472,7 @@ As seguintes decisões serão preservadas inicialmente:
 * histórico de transações como fonte dos cálculos;
 * uso de `BigDecimal` no núcleo financeiro;
 * separação entre controllers, services e repositories;
-* autenticação stateless com JWT;
+* autenticação stateless com JWT, e a sessão do frontend com o token de renovação rotativo num cookie `HttpOnly`;
 * associação obrigatória de cada transação ao usuário autenticado;
 * isolamento de históricos, cálculos e análises por usuário;
 * MySQL como banco principal, com schema versionado pelo Flyway;
@@ -1402,6 +1500,8 @@ Os principais pontos identificados são:
 10. as colunas de dados da tabela `transacoes` ainda aceitam `NULL` no banco;
 11. ~~os testes usam schema gerado pelo Hibernate, então as migrations do Flyway não são exercitadas na suíte~~ (resolvida: os testes `*IT.java` aplicam as migrations num MySQL real; o `mvn test` continua usando o schema do Hibernate no H2);
 12. o cache de cotações é local à instância;
-13. ~~`/carteira/total` retorna texto simples com o rótulo "R$", embora os valores não sejam convertidos para reais~~ (resolvida: devolve JSON com o custo das posições, o total aportado, o total recebido em vendas e a moeda `USDT`).
+13. ~~`/carteira/total` retorna texto simples com o rótulo "R$", embora os valores não sejam convertidos para reais~~ (resolvida: devolve JSON com o custo das posições, o total aportado, o total recebido em vendas e a moeda `USDT`);
+14. a limpeza diária das sessões roda em toda instância: com mais de uma, todas apagam as mesmas linhas (sem erro, mas em dobro). Uma trava distribuída, como o ShedLock, entra junto com o cache distribuído de cotações (ROADMAP #28);
+15. a renovação não tem janela de tolerância (decisão AB): uma resposta perdida na rede, ou duas abas renovando juntas sem coordenação, derruba a sessão. O frontend serializa a renovação entre abas com a Web Locks API (etapa 2.6).
 
 Esses itens serão tratados em commits pequenos e independentes.

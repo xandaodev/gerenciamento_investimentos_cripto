@@ -12,7 +12,10 @@
 #   - os logs saem em JSON, com o ID da requisição;
 #   - "docker stop" encerra a JVM pelo SIGTERM (graceful shutdown), sem SIGKILL;
 #   - o frontend fica "healthy", roda sem root, manda a CSP, devolve o index.html
-#     em qualquer rota da SPA e repassa /api para a API, na mesma origem.
+#     em qualquer rota da SPA e repassa /api para a API, na mesma origem;
+#   - a sessão do frontend funciona pelo /api do frontend, contra o MySQL real:
+#     cadastro, login com o cookie seguro, renovação que gira o token e reuso
+#     do token antigo recusado.
 #
 # Uso: scripts/testar-stack.sh
 # Precisa de Docker com Compose 2.24 ou mais novo. Não usa o .env do projeto nem
@@ -186,6 +189,58 @@ if grep -qi '^x-request-id: ' <<< "$cabecalhos"; then
 else
     falhou "/api do frontend não chegou na API: $cabecalhos"
 fi
+
+# sessão do frontend pelo /api do frontend, como o navegador faria: o caminho
+# /api/v1/sessao chega inteiro na API (o cookie só vale nele) e o Origin do app
+# passa pelo proxy. O curl manda o cookie à mão: o cookie jar dele não devolve um
+# cookie Secure por http
+post_sessao() {
+    local rota=$1
+    shift
+    curl -sS -D - -o /dev/null         -H "Origin: http://localhost:5173"         -H "X-CriptoVision-Sessao: 1"         "$@" -X POST "$front/api/v1/sessao$rota" | tr -d '' || true
+}
+cookie_da_sessao() {
+    local linha
+    linha=$(grep -i -m 1 '^set-cookie: __Secure-cv_refresh=' <<< "$1" || true)
+    linha=${linha#*=}
+    echo "${linha%%;*}"
+}
+credenciais='{"login": "conta.sessao.stack", "senha": "SenhaDaStack@2026"}'
+
+conferir "cadastro pelo /api/v1/contas" "201"     "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json'         -d "$credenciais" "$front/api/v1/contas")"
+
+cabecalhos=$(post_sessao "" -H "Content-Type: application/json" -d "$credenciais")
+read -r _ status _ <<< "$cabecalhos"
+conferir "login pelo /api/v1/sessao" "200" "$status"
+cookie_do_login=$(cookie_da_sessao "$cabecalhos")
+set_cookie=$(grep -i -m 1 '^set-cookie: __Secure-cv_refresh=' <<< "$cabecalhos" || true)
+faltando=""
+for atributo in "Path=/api/v1/sessao" "Secure" "HttpOnly" "SameSite=Strict"; do
+    case "$set_cookie" in
+        *"; $atributo"*) ;;
+        *) faltando="$faltando $atributo" ;;
+    esac
+done
+if [ -n "$cookie_do_login" ] && [ -z "$faltando" ]; then
+    ok "cookie da sessão com Path, Secure, HttpOnly e SameSite=Strict"
+else
+    falhou "cookie da sessão sem:${faltando:- o valor} ($set_cookie)"
+fi
+
+cabecalhos=$(post_sessao /renovacao -H "Cookie: __Secure-cv_refresh=$cookie_do_login")
+read -r _ status _ <<< "$cabecalhos"
+cookie_renovado=$(cookie_da_sessao "$cabecalhos")
+if [ "$status" = "200" ] && [ -n "$cookie_renovado" ] && [ "$cookie_renovado" != "$cookie_do_login" ]; then
+    ok "renovação gira o token de renovação"
+else
+    falhou "renovação não girou o token (status $status)"
+fi
+
+# o token do login já foi usado: reuso, que derruba a sessão inteira
+read -r _ status _ <<< "$(post_sessao /renovacao -H "Cookie: __Secure-cv_refresh=$cookie_do_login")"
+conferir "reuso do token antigo é recusado" "401" "$status"
+read -r _ status _ <<< "$(post_sessao /renovacao -H "Cookie: __Secure-cv_refresh=$cookie_renovado")"
+conferir "o reuso revoga também o token novo" "401" "$status"
 
 # 6 senhas erradas na mesma conta: a sexta é bloqueada e gera um log de aviso
 for i in 1 2 3 4 5 6; do

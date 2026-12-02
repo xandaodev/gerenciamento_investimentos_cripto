@@ -27,7 +27,8 @@ import java.util.Arrays;
 @EnableWebSecurity
 @EnableConfigurationProperties({
     CorsProperties.class,
-    TentativasProperties.class
+    TentativasProperties.class,
+    SessaoProperties.class
 })
 public class SecurityConfigurations {
 
@@ -71,6 +72,16 @@ public class SecurityConfigurations {
                 req.requestMatchers(
                     "/auth/login",
                     "/auth/register"
+                ).permitAll();
+
+                // cadastro e sessão do frontend: o login autentica pela senha, e a
+                // renovação e o encerramento, pelo cookie (com a proteção contra CSRF)
+                req.requestMatchers(
+                    HttpMethod.POST,
+                    "/api/v1/contas",
+                    CookieDeSessao.CAMINHO,
+                    CookieDeSessao.CAMINHO + "/renovacao",
+                    CookieDeSessao.CAMINHO + "/encerramento"
                 ).permitAll();
 
                 req.requestMatchers(
@@ -132,6 +143,10 @@ public class SecurityConfigurations {
             IdentificadorRequisicaoFilter.CABECALHO,
             HttpHeaders.RETRY_AFTER
         ));
+
+        // nunca allowCredentials: outro site não lê, com o cookie da sessão, nenhuma
+        // resposta da API. O frontend chama a API na mesma origem, sem precisar disso
+        configuration.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source =
             new UrlBasedCorsConfigurationSource();

@@ -127,6 +127,45 @@ class TokenServiceTest {
     }
 
     @Test
+    void tokenDaSessaoDoFrontendDeveTerAsMesmasClaimsEAValidadePedida() {
+        Usuario usuario = usuarioGravado();
+        Duration dezMinutos = Duration.ofMinutes(10);
+
+        TokenService.TokenEmitido emitido = tokenService.emitir(usuario, dezMinutos);
+
+        assertThat(emitido.expiraEm()).isEqualTo(AGORA.plus(dezMinutos));
+        assertThat(JWT.decode(emitido.token()).getExpiresAtAsInstant())
+            .isEqualTo(emitido.expiraEm());
+        assertThat(tokenService.validarToken(emitido.token()))
+            .contains(new TokenService.TokenValido("alexandre", 7, 0));
+
+        TokenService noveMinutosDepois = new TokenService(SEGREDO, Clock.fixed(
+            AGORA.plus(Duration.ofMinutes(9)), ZoneOffset.UTC
+        ));
+        TokenService onzeMinutosDepois = new TokenService(SEGREDO, Clock.fixed(
+            AGORA.plus(Duration.ofMinutes(11)), ZoneOffset.UTC
+        ));
+
+        assertThat(noveMinutosDepois.validarToken(emitido.token())).isPresent();
+        assertThat(onzeMinutosDepois.validarToken(emitido.token())).isEmpty();
+    }
+
+    @Test
+    void expiracaoInformadaDeveSerAGravadaNoToken() {
+        // o JWT guarda segundos: a expiração devolvida não pode ter frações
+        TokenService comMilissegundos = new TokenService(SEGREDO, Clock.fixed(
+            AGORA.plusMillis(750), ZoneOffset.UTC
+        ));
+
+        TokenService.TokenEmitido emitido =
+            comMilissegundos.emitir(usuarioGravado(), Duration.ofMinutes(10));
+
+        assertThat(emitido.expiraEm()).isEqualTo(AGORA.plus(Duration.ofMinutes(10)));
+        assertThat(JWT.decode(emitido.token()).getExpiresAtAsInstant())
+            .isEqualTo(emitido.expiraEm());
+    }
+
+    @Test
     void deveRecusarTextoQueNaoEUmToken() {
         assertThat(tokenService.validarToken("nao-e-um-jwt")).isEmpty();
     }

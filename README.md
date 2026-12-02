@@ -35,13 +35,13 @@ O desenvolvimento deste sistema foi marcado por ciclos de melhoria contínua e r
 
 ## 🚀 Funcionalidades Principais
 
-* **👤 Contas e Autenticação:** Cadastro de usuários com senha criptografada (BCrypt) e login que devolve um token JWT válido por 2 horas, com limite de tentativas por IP e por login contra ataques de força bruta.
+* **👤 Contas e Autenticação:** Cadastro de usuários com senha criptografada (BCrypt) e login que devolve um token JWT válido por 2 horas, com limite de tentativas por IP e por login contra ataques de força bruta. O frontend usa uma sessão própria: um token de acesso de 10 minutos e um token de renovação num cookie `HttpOnly`, trocado a cada uso, que encerra a sessão inteira se um token antigo for reapresentado (sinal de cookie copiado).
 * **🧾 Histórico de Transações:** Cadastro, consulta, edição e exclusão de compras e vendas. Edições e exclusões que deixariam o histórico inconsistente (ex: uma venda sem saldo) são bloqueadas.
 * **📈 Cotações da Binance:** Preço e variação de 24 horas consultados em lote, com timeout, cache de 60 segundos e uso da última cotação conhecida (até 15 minutos) quando a Binance está fora do ar. Um circuit breaker faz a API responder na hora quando a Binance falha seguidamente, e requisições simultâneas do mesmo ativo dividem uma única consulta.
 * **📊 Resumo da Carteira:** Saldo, preço médio, valor atual, PNL e variação de 24 horas por ativo e da carteira inteira, em USD (pares com USDT). Ativos sem cotação continuam aparecendo, e a resposta indica quando os dados são parciais.
 * **💰 Simuladores:** Impacto de um novo aporte (DCA) no preço médio e no *break-even*, e resultado de vender a posição a um preço-alvo.
 * **📖 Documentação Interativa:** Interface gerada com **Swagger/OpenAPI** para testar as rotas da API.
-* **🔐 Privacidade (LGPD):** O usuário exporta todos os seus dados num arquivo JSON e exclui a conta com todas as transações. A política de privacidade, ainda em rascunho, está em [`docs/POLITICA_DE_PRIVACIDADE.md`](docs/POLITICA_DE_PRIVACIDADE.md).
+* **🔐 Privacidade (LGPD):** O usuário exporta todos os seus dados num arquivo JSON (inclusive os registros das sessões) e exclui a conta com todas as transações e sessões. A política de privacidade, ainda em rascunho, está em [`docs/POLITICA_DE_PRIVACIDADE.md`](docs/POLITICA_DE_PRIVACIDADE.md).
 * **🔄 Normalização de Tickers:** Nomes comuns (ex: "Bitcoin") são convertidos para o ticker oficial ("BTC").
 * **⚠️ Erros Padronizados:** Todas as respostas de erro seguem o formato Problem Details (RFC 7807), com o ID da requisição (`requestId`), que também está no cabeçalho `X-Request-Id` e nos logs.
 * **🩺 Observabilidade:** Health check público em `/saude`, health completo e métricas (Prometheus) numa porta de gerenciamento privada, e logs em JSON com o ID de cada requisição.
@@ -80,7 +80,7 @@ O desenvolvimento deste sistema foi marcado por ciclos de melhoria contínua e r
 | `POST` | `/conta/exclusao` | Exclui a conta e todas as transações, confirmando a senha atual |
 | `GET` | `/saude` | Health check público: `{"status":"UP"}` ou `DOWN` (503), sem detalhes |
 
-Com exceção de `/auth/register`, `/auth/login`, `/saude` e do Swagger, todas as rotas exigem o cabeçalho `Authorization: Bearer <token>`.
+Com exceção de `/auth/register`, `/auth/login`, `/saude`, das rotas de cadastro e sessão do `/api/v1` (abaixo) e do Swagger, todas as rotas exigem o cabeçalho `Authorization: Bearer <token>`.
 
 ### API v1 (frontend novo)
 
@@ -95,6 +95,12 @@ O frontend novo usa o `/api/v1`, ao lado das rotas acima, que não mudam. Os cá
 | `GET` | `/api/v1/transacoes/{id}` | Busca uma transação |
 | `PUT` | `/api/v1/transacoes/{id}` | Altera uma transação |
 | `DELETE` | `/api/v1/transacoes/{id}` | Exclui uma transação |
+| `POST` | `/api/v1/contas` | Cria uma conta, sem abrir a sessão |
+| `POST` | `/api/v1/sessao` | Login do frontend: token de acesso de 10 minutos no corpo e o de renovação no cookie |
+| `POST` | `/api/v1/sessao/renovacao` | Troca o cookie por um novo e devolve um token de acesso novo |
+| `POST` | `/api/v1/sessao/encerramento` | Logout deste dispositivo: encerra a sessão e apaga o cookie |
+
+A renovação e o encerramento exigem o cabeçalho `Origin` do app e `X-CriptoVision-Sessao: 1` (proteção contra CSRF). O cookie `__Secure-cv_refresh` é `HttpOnly`, `Secure`, `SameSite=Strict` e só vai para `/api/v1/sessao`. As regras estão em [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) ("Sessão do frontend").
 
 O contrato fica versionado em `contratos/openapi-v1.json`, e o cliente TypeScript é gerado dele pelo Orval em `frontend/src/api/gerado/`. Se mudar o `/api/v1` de propósito, atualize os dois e versione o resultado (o CI falha se algum estiver desatualizado):
 
@@ -129,6 +135,8 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
 | `JWT_SECRET` | Sim | Segredo para assinar os tokens, com ao menos 32 bytes (gere com `openssl rand -base64 48`). A aplicação não sobe com um segredo menor nem com o valor de exemplo |
 | `MYSQL_ROOT_PASSWORD` | Só no Docker | Senha do root do container MySQL |
 | `CORS_ALLOWED_ORIGINS` | Em produção | Origens do frontend autorizadas pelo CORS, separadas por vírgula (padrão: `http://localhost:5173,http://localhost:5174`) |
+| `SESSAO_ORIGENS` | Não | Origens do app que podem renovar e encerrar a sessão, separadas por vírgula (padrão: `http://localhost:5173`). No Compose, vem de `DOMINIO_APP` (`https://DOMINIO_APP`), sem precisar entrar no `.env` |
+| `SESSAO_COOKIE_SEGURO` | Não | `false` tira o `Secure` do cookie da sessão, só para um navegador que não aceite cookie seguro em `http://localhost` (Chrome e Firefox aceitam). A API não sobe assim atrás de um proxy (padrão: `true`) |
 | `DOMINIO` | Em produção | Domínio público da API, para o qual o Caddy emite o certificado HTTPS (perfil `producao`) |
 | `DOMINIO_APP` | Em produção | Domínio público do frontend, com `/api` repassado para a API na mesma origem (perfil `producao`). Sem ele, o Caddy não sobe |
 | `COMPOSE_PROFILES` | Não | Use `producao` na VPS para que o Compose inclua o Caddy e o backup |

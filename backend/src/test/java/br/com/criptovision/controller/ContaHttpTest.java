@@ -122,7 +122,9 @@ class ContaHttpTest {
         exportar(criarUsuario("conta.vazia"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.conta.login").value("conta.vazia"))
-            .andExpect(jsonPath("$.transacoes", hasSize(0)));
+            .andExpect(jsonPath("$.transacoes", hasSize(0)))
+            // sem login pelo /api/v1/sessao, nenhuma sessão guardada
+            .andExpect(jsonPath("$.sessoes", hasSize(0)));
     }
 
     @Test

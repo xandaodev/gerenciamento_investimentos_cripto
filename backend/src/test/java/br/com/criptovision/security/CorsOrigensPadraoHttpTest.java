@@ -32,6 +32,22 @@ class CorsOrigensPadraoHttpTest {
             .andExpect(header().string(
                 HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
                 "http://localhost:5173"
+            ))
+            // sem credenciais: outro site nunca lê, com o cookie da sessão, uma resposta
+            .andExpect(header().doesNotExist(
+                HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS
+            ));
+    }
+
+    @Test
+    void renovacaoDaSessaoNaoDeveAceitarCredenciaisDeOutraOrigem() throws Exception {
+        mockMvc.perform(options("/api/v1/sessao/renovacao")
+                .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "x-criptovision-sessao"))
+            .andExpect(status().isOk())
+            .andExpect(header().doesNotExist(
+                HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS
             ));
     }
 

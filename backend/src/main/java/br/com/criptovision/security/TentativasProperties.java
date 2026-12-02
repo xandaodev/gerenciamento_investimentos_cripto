@@ -5,20 +5,22 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 /**
- * Limites da proteção contra força bruta em {@code /auth/login} e
- * {@code /auth/register} (propriedades {@code seguranca.tentativas.*}).
+ * Limites da proteção contra força bruta no login, no cadastro e na renovação da
+ * sessão (propriedades {@code seguranca.tentativas.*}).
  */
 @ConfigurationProperties(prefix = "seguranca.tentativas")
 public record TentativasProperties(
     Limite loginPorIp,
     Limite falhasPorLogin,
-    Limite cadastroPorIp
+    Limite cadastroPorIp,
+    Limite renovacaoPorIp
 ) {
 
     public TentativasProperties {
         exigir(loginPorIp, "login-por-ip");
         exigir(falhasPorLogin, "falhas-por-login");
         exigir(cadastroPorIp, "cadastro-por-ip");
+        exigir(renovacaoPorIp, "renovacao-por-ip");
     }
 
     private static void exigir(Limite limite, String nome) {
