@@ -1,0 +1,53 @@
+# Servidor do frontend, dentro da imagem (frontend/Dockerfile).
+#
+# Serve os arquivos do build do Vite na porta 8080, sem root e sem HTTPS: o
+# HTTPS é do Caddy da borda (Caddyfile da raiz, perfil "producao").
+
+{
+	# sem API de administração e sem certificados: só arquivos e o proxy local
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# cabeçalhos de segurança das respostas do próprio frontend. A CSP só aceita
+# scripts, estilos, fontes e chamadas do mesmo site: nada inline, nada de fora
+(seguranca) {
+	header {
+		-Server
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy same-origin
+	}
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	# stack local (docker compose up, sem HTTPS): /api vai para a API, na mesma
+	# origem do frontend. Em produção, o Caddy da borda manda /api direto para
+	# a API, sem passar por aqui, para que o IP real do cliente chegue à API
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# arquivos com hash no nome: nunca mudam, podem ficar em cache por um ano
+	handle /assets/* {
+		import seguranca
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# o resto é a SPA: um caminho que não é arquivo devolve o index.html, que o
+	# navegador sempre revalida para pegar a versão nova depois de um deploy
+	handle {
+		import seguranca
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -91,11 +91,12 @@ O repositório é um monorepo:
 | Pasta | Conteúdo |
 |---|---|
 | `backend/` | A API Spring Boot (Maven, `Dockerfile` da API) |
+| `frontend/` | O aplicativo web: Vite, React e TypeScript (npm, `Dockerfile` do frontend) |
 | `backup/` | Serviço de backup do MySQL |
 | `scripts/` | Teste de fumaça da stack do Compose |
 | `docs/` | Arquitetura, regras de negócio, roadmap e design |
 
-O `docker-compose.yml`, o `Caddyfile` e o `.env` ficam na raiz, e os comandos do Compose rodam nela. Os comandos do Maven rodam dentro de `backend/`.
+O `docker-compose.yml`, o `Caddyfile` e o `.env` ficam na raiz, e os comandos do Compose rodam nela. Os comandos do Maven rodam dentro de `backend/`, e os do npm, dentro de `frontend/`.
 
 ### Variáveis de ambiente
 
@@ -108,6 +109,7 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
 | `MYSQL_ROOT_PASSWORD` | Só no Docker | Senha do root do container MySQL |
 | `CORS_ALLOWED_ORIGINS` | Em produção | Origens do frontend autorizadas pelo CORS, separadas por vírgula (padrão: `http://localhost:5173,http://localhost:5174`) |
 | `DOMINIO` | Em produção | Domínio público da API, para o qual o Caddy emite o certificado HTTPS (perfil `producao`) |
+| `DOMINIO_APP` | Em produção | Domínio público do frontend, com `/api` repassado para a API na mesma origem (perfil `producao`). Sem ele, o Caddy não sobe |
 | `COMPOSE_PROFILES` | Não | Use `producao` na VPS para que o Compose inclua o Caddy e o backup |
 | `BACKUP_SENHA` | Em produção | Senha que cifra os backups do MySQL (ao menos 20 caracteres). Guarde uma cópia fora do servidor |
 | `BACKUP_S3_*` | Recomendado | Bucket S3 para a cópia dos backups fora do servidor (veja [Backups do banco](#backups-do-banco)) |
@@ -126,9 +128,9 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
     ```bash
     docker compose up --build
     ```
-3.  A API fica em `http://localhost:8080` e o MySQL em `localhost:3307`, sem HTTPS. As duas portas só aceitam conexões da própria máquina. A API só sobe depois que o MySQL fica saudável, e o Flyway cria as tabelas na primeira execução. `docker compose ps` mostra os dois como `healthy` quando estão prontos.
+3.  O frontend fica em `http://localhost:5173`, a API em `http://localhost:8080` e o MySQL em `localhost:3307`, sem HTTPS. As três portas só aceitam conexões da própria máquina. O frontend repassa `/api` para a API, na mesma origem. A API só sobe depois que o MySQL fica saudável, e o Flyway cria as tabelas na primeira execução. `docker compose ps` mostra os três como `healthy` quando estão prontos.
 
-Para conferir a imagem de produção e a stack inteira de uma vez (healthcheck, usuário sem root, memória da JVM, logs em JSON e graceful shutdown), rode `bash scripts/testar-stack.sh`. Ele usa um projeto isolado, com portas e senhas próprias, sem tocar na stack normal nem no `.env`, e apaga tudo no fim. O CI roda o mesmo script, com a imagem construída antes, usando o cache do GitHub Actions (`IMAGEM_API`).
+Para conferir as imagens de produção e a stack inteira de uma vez (healthcheck, usuário sem root, memória da JVM, logs em JSON, graceful shutdown e, no frontend, CSP, rotas da SPA e `/api`), rode `bash scripts/testar-stack.sh`. Ele usa um projeto isolado, com portas e senhas próprias, sem tocar na stack normal nem no `.env`, e apaga tudo no fim. O CI roda o mesmo script, com as imagens construídas antes, usando o cache do GitHub Actions (`IMAGEM_API` e `IMAGEM_FRONTEND`).
 
 O MySQL só aceita conexões cifradas com TLS. Ao abrir o banco numa ferramenta como DBeaver ou MySQL Workbench, mantenha o SSL ativado, que costuma ser o padrão. O certificado é gerado pelo próprio MySQL, então a ferramenta não deve exigir a verificação dele.
 
@@ -144,6 +146,20 @@ Para produção, com HTTPS, veja [Deploy em produção](#-deploy-em-produção-v
     ./mvnw spring-boot:run
     ```
     No Windows, use `.\mvnw.cmd spring-boot:run`.
+
+### Frontend sem Docker
+
+Com Node 24 (`frontend/.nvmrc`) e a API rodando em `localhost:8080`:
+
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173, com /api repassado para a API
+npm run typecheck  # checagem de tipos
+npm run build      # build de produção em frontend/dist
+```
+
+Se a stack do Compose estiver no ar, a porta 5173 já estará ocupada pelo container do frontend, e o Vite usa a 5174.
 
 ### Acessando a API
 
@@ -166,11 +182,16 @@ O `clean verify` sobe um MySQL 8 em container com o Testcontainers, aplica as mi
 
 ## 🚀 Deploy em produção (VPS com HTTPS)
 
-O `docker-compose.yml` tem um perfil `producao` que coloca o [Caddy](https://caddyserver.com) na frente da API. O Caddy emite e renova sozinho o certificado HTTPS do Let's Encrypt e redireciona HTTP para HTTPS. A API e o MySQL continuam acessíveis só de dentro do servidor.
+O `docker-compose.yml` tem um perfil `producao` que coloca o [Caddy](https://caddyserver.com) na frente da API e do frontend, em dois domínios. O Caddy emite e renova sozinho os certificados HTTPS do Let's Encrypt e redireciona HTTP para HTTPS. A API, o frontend e o MySQL continuam acessíveis só de dentro do servidor.
 
 ```text
-Internet ──443 (HTTPS)──▶ Caddy ──rede interna──▶ API ──▶ MySQL
+                         ┌─ DOMINIO ────────────────▶ API ──▶ MySQL
+Internet ──443 (HTTPS)──▶ Caddy                         ▲
+                         └─ DOMINIO_APP ─┬─ /api/* ─────┘
+                                         └─ resto ──▶ frontend
 ```
+
+No `DOMINIO_APP`, o Caddy manda `/api` direto para a API, sem passar pelo container do frontend, para que os limites de tentativas vejam o IP real de cada usuário.
 
 ### O que você precisa
 
@@ -180,13 +201,14 @@ Internet ──443 (HTTPS)──▶ Caddy ──rede interna──▶ API ──
     curl -s -o /dev/null -w "%{http_code}\n" https://data-api.binance.vision/api/v3/ping
     ```
     Com `451`, a API funciona, mas sem cotações novas: o log mostra um ERROR explicando o bloqueio.
-* Um domínio. A API fica num subdomínio, como `api.seudominio.com.br`.
+* Um domínio. A API e o frontend ficam em subdomínios, como `api.seudominio.com.br` e `app.seudominio.com.br`.
 
 ### Passo a passo
 
-1.  **Aponte o domínio para a VPS.** No painel de DNS do seu domínio, crie um registro `A` para `api.seudominio.com.br` com o IP público da VPS (e um `AAAA`, se ela tiver IPv6). Confira com o comando abaixo, que deve mostrar o IP da VPS. A propagação pode levar alguns minutos.
+1.  **Aponte os domínios para a VPS.** No painel de DNS do seu domínio, crie registros `A` para `api.seudominio.com.br` e `app.seudominio.com.br` com o IP público da VPS (e `AAAA`, se ela tiver IPv6). Confira com os comandos abaixo, que devem mostrar o IP da VPS. A propagação pode levar alguns minutos.
     ```bash
     dig +short api.seudominio.com.br
+    dig +short app.seudominio.com.br
     ```
 
 2.  **Prepare o servidor.** Acesse por SSH, instale o Docker com o plugin do Compose seguindo o [guia oficial](https://docs.docker.com/engine/install/ubuntu/) e libere no firewall só SSH, HTTP e HTTPS:
@@ -196,7 +218,7 @@ Internet ──443 (HTTPS)──▶ Caddy ──rede interna──▶ API ──
     sudo ufw allow 443
     sudo ufw enable
     ```
-    A regra `443` libera TCP e UDP (o UDP é usado pelo HTTP/3). Atenção: o Docker publica portas por fora do `ufw`. Por isso o Compose prende a API e o MySQL a `127.0.0.1`. Não troque isso por portas abertas.
+    A regra `443` libera TCP e UDP (o UDP é usado pelo HTTP/3). Atenção: o Docker publica portas por fora do `ufw`. Por isso o Compose prende a API, o frontend e o MySQL a `127.0.0.1`. Não troque isso por portas abertas.
 
 3.  **Baixe o projeto e configure o `.env`.**
     ```bash
@@ -206,16 +228,16 @@ Internet ──443 (HTTPS)──▶ Caddy ──rede interna──▶ API ──
     nano .env
     ```
     No `.env`:
-    * `DOMINIO=api.seudominio.com.br`;
+    * `DOMINIO=api.seudominio.com.br` e `DOMINIO_APP=app.seudominio.com.br`;
     * `CORS_ALLOWED_ORIGINS` com o endereço do frontend, por exemplo `https://app.seudominio.com.br`;
     * senhas fortes em `MYSQL_ROOT_PASSWORD` e `DB_PASSWORD` e um segredo longo em `JWT_SECRET`. Para gerar valores aleatórios, use `openssl rand -base64 48`;
     * descomente `COMPOSE_PROFILES=producao`, para que os comandos do Compose incluam o Caddy.
 
-4.  **Suba os containers.** O build da imagem compila a API dentro do Docker, então não é preciso instalar Java no servidor. Os testes não rodam nesse build, porque já rodam no GitHub Actions a cada pull request. A primeira vez leva alguns minutos:
+4.  **Suba os containers.** Os builds das imagens compilam a API e o frontend dentro do Docker, então não é preciso instalar Java nem Node no servidor. Os testes não rodam nesse build, porque já rodam no GitHub Actions a cada pull request. A primeira vez leva alguns minutos:
     ```bash
     docker compose up -d --build
     ```
-    A API só sobe depois que o MySQL fica saudável. `docker compose ps` deve mostrar `db` e `api` como `healthy`.
+    A API só sobe depois que o MySQL fica saudável. `docker compose ps` deve mostrar `db`, `api` e `frontend` como `healthy`.
 
 5.  **Confira.** Na primeira subida, o Caddy obtém o certificado em alguns segundos:
     ```bash
@@ -225,6 +247,10 @@ Internet ──443 (HTTPS)──▶ Caddy ──rede interna──▶ API ──
     O log do Caddy deve mostrar `certificate obtained successfully`, e a resposta do `curl` deve vir por HTTPS com o cabeçalho `Strict-Transport-Security`. O health check público também deve responder:
     ```bash
     curl https://api.seudominio.com.br/saude   # {"status":"UP"}
+    ```
+    E o frontend deve abrir em `https://app.seudominio.com.br`, com os cabeçalhos `Strict-Transport-Security` e `Content-Security-Policy`:
+    ```bash
+    curl -I https://app.seudominio.com.br
     ```
 
 ### Monitoramento
@@ -253,7 +279,7 @@ O build reaproveita a camada das dependências quando o `backend/pom.xml` não m
 ### Se o certificado não for emitido
 
 * Confira se o DNS já aponta para a VPS (`dig +short`) e se as portas 80 e 443 estão abertas: o Let's Encrypt valida o domínio por elas.
-* Veja o motivo em `docker compose logs caddy`. Sem `DOMINIO` no `.env`, o log pede para defini-lo.
+* Veja o motivo em `docker compose logs caddy`. Sem `DOMINIO` ou `DOMINIO_APP` no `.env`, o log pede para defini-los.
 * Não apague o volume `caddy_data`, que guarda os certificados. Emitir muitos certificados seguidos esbarra nos limites do Let's Encrypt.
 
 ### Backups do banco

@@ -1,0 +1,13 @@
+# Lista de permissão: o build da imagem só recebe o que precisa para compilar.
+# Tudo o mais fica fora, inclusive o node_modules e o dist da máquina
+*
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!tsconfig.app.json
+!tsconfig.node.json
+!vite.config.ts
+!public/
+!src/
+!Caddyfile

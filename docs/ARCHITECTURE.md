@@ -1040,11 +1040,14 @@ Uma falha de cotação não derruba o resumo: os demais ativos continuam sendo c
 
 ## 12. Docker
 
-O repositório é um monorepo. A API fica em `backend/`, e a orquestração, na raiz:
+O repositório é um monorepo. A API fica em `backend/`, o frontend em `frontend/`, e a orquestração, na raiz:
 
 ```text
 backend/Dockerfile
 backend/.dockerignore
+frontend/Dockerfile
+frontend/.dockerignore
+frontend/Caddyfile
 docker-compose.yml
 Caddyfile
 backup/Dockerfile
@@ -1058,6 +1061,7 @@ O Docker Compose define:
 
 * um container MySQL 8.0 (`db`);
 * um container para a API construída a partir do código atual (`api`);
+* um container para o frontend (`frontend`), publicado em `127.0.0.1:5173`;
 * um container Caddy (`caddy`), só no perfil `producao`;
 * volumes persistentes para o banco (`mysql_data`) e para os certificados do Caddy (`caddy_data` e `caddy_config`);
 * credenciais, segredos e configuração recebidos por variáveis de ambiente.
@@ -1088,6 +1092,21 @@ O Caddy repassa para a API o IP real do cliente em `X-Forwarded-For` e o protoco
 * a API reconhece que a requisição chegou por HTTPS, e o Spring Security envia o cabeçalho `Strict-Transport-Security` (HSTS).
 
 Fora do Compose, a propriedade `server.forward-headers-strategy` fica em `none` por padrão. Sem um proxy na frente, aceitar esses cabeçalhos permitiria a um cliente forjar o próprio IP. O `ProxyReversoHttpTest` e o `SemProxyReversoHttpTest` cobrem os dois casos num Tomcat real. O passo a passo de deploy numa VPS está no README.
+
+### Frontend
+
+O frontend (`frontend/`) é uma SPA em Vite, React e TypeScript strict, com npm e lockfile. Na etapa 1.2 ele tem uma página só. A stack completa e as telas chegam na etapa 2.
+
+A imagem (`frontend/Dockerfile`) tem dois estágios. O de build, em `node:24-alpine`, roda `npm ci`, a checagem de tipos e o build do Vite. O de runtime é um `caddy:2-alpine` sem root (UID `10001`), com os arquivos do root, que serve `/srv` na porta 8080 pelo `frontend/Caddyfile`:
+
+* CSP estrita: scripts, estilos, fontes e chamadas só do próprio site, sem nada inline. Também manda `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` e `Cross-Origin-Opener-Policy`;
+* `/assets/*`, com hash no nome, em cache por um ano (`immutable`); o `index.html` sempre revalidado (`no-cache`);
+* qualquer caminho que não seja arquivo devolve o `index.html`, para as rotas da SPA;
+* `/api/*` repassado para `api:8080`, o que serve à stack local sem HTTPS.
+
+As fontes IBM Plex (só o subconjunto latino) entram no build pelo `@fontsource`. Um CDN de fontes receberia o IP de cada usuário.
+
+Em produção, o Caddy da borda atende `DOMINIO_APP`: manda `/api/*` direto para a API e o resto para o container do frontend, e acrescenta o HSTS. O `/api` não passa pelo Caddy do frontend porque ele trocaria o IP do cliente pelo próprio, e os limites de tentativas por IP valeriam para todos os usuários juntos. Como o frontend e a API ficam na mesma origem, o navegador não precisa de CORS para essas chamadas.
 
 ### Conexão da API com o MySQL
 

@@ -1,16 +1,16 @@
 # Dois modos de execução:
 #
 #   docker compose up --build
-#       Desenvolvimento: API em http://localhost:8080 e MySQL em localhost:3307,
-#       sem HTTPS.
+#       Desenvolvimento: frontend em http://localhost:5173 (com /api na mesma
+#       origem), API em http://localhost:8080 e MySQL em localhost:3307, sem HTTPS.
 #
 #   docker compose --profile producao up -d --build
 #       Produção (VPS): acrescenta o Caddy, que atende HTTPS nas portas 80 e 443
-#       no domínio definido em DOMINIO e repassa para a API, e o backup diário
+#       nos domínios DOMINIO (API) e DOMINIO_APP (frontend), e o backup diário
 #       do MySQL. Veja o passo a passo no README.
 #
-# Em ambos os modos, a API e o MySQL só aceitam conexões da própria máquina
-# (127.0.0.1): na VPS, o único acesso de fora é pelo Caddy.
+# Em ambos os modos, o frontend, a API e o MySQL só aceitam conexões da própria
+# máquina (127.0.0.1): na VPS, o único acesso de fora é pelo Caddy.
 
 # Nome fixo do projeto: o Compose prefixa os volumes com ele. Sem isso, o nome
 # viria da pasta, e renomear ou clonar o repositório em outra pasta criaria um
@@ -98,6 +98,20 @@ services:
       COTACOES_CACHE_TTL: ${COTACOES_CACHE_TTL:-60s}
       COTACOES_CACHE_MAX_STALE: ${COTACOES_CACHE_MAX_STALE:-15m}
 
+  frontend:
+    # imagem multi-stage (frontend/Dockerfile): o Node gera o build do Vite, e um
+    # Caddy sem root serve os arquivos na porta 8080. O HEALTHCHECK vem da imagem
+    build: ./frontend
+    container_name: cripto-frontend
+    restart: always
+    logging: *logs
+    # localmente, o próprio container repassa /api para a API (mesma origem).
+    # Em produção, o Caddy da borda atende DOMINIO_APP e só o resto chega aqui
+    ports:
+      - "127.0.0.1:5173:8080"
+    depends_on:
+      - api
+
   caddy:
     image: caddy:2
     container_name: cripto-caddy
@@ -107,16 +121,22 @@ services:
       - producao
     depends_on:
       - api
+      - frontend
     environment:
       DOMINIO: ${DOMINIO:-}
-    # sem DOMINIO, o Caddy não teria para qual domínio emitir o certificado.
-    # A checagem fica aqui, e não no Compose, para não exigir DOMINIO em desenvolvimento
+      DOMINIO_APP: ${DOMINIO_APP:-}
+    # sem DOMINIO e DOMINIO_APP, o Caddy não teria para quais domínios emitir os
+    # certificados. A checagem fica aqui, e não no Compose, para não exigi-los
+    # em desenvolvimento
     entrypoint:
       - /bin/sh
       - -c
       - >-
         test -n "$$DOMINIO" || {
         echo 'Defina DOMINIO no .env (por exemplo api.seudominio.com.br) para usar o perfil producao.' >&2;
+        exit 1; };
+        test -n "$$DOMINIO_APP" || {
+        echo 'Defina DOMINIO_APP no .env (por exemplo app.seudominio.com.br) para usar o perfil producao.' >&2;
         exit 1; };
         exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     ports:

@@ -161,7 +161,7 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
 
 - [x] **1.0 — Backup do MySQL com a restauração conferida**, antes de mover qualquer arquivo. Feito em 2026-12-02: dump cifrado guardado fora do repositório, restaurado num MySQL temporário com contagens, checksums e histórico do Flyway idênticos aos da origem. A API do `main` subiu contra a cópia e aplicou a V4 e a V5 nos dados reais
 - [x] **1.1 — Backend em `backend/`** (`refactor/monorepo-backend`): build, CI, imagem, scripts e docs ajustados. `backup/` e `scripts/` ficam na raiz, com o nome do projeto fixado no Compose, para o volume do MySQL não mudar. Um teste trava o contrato usado pelo Carteira Geral (`ContratoCarteiraGeralHttpTest`). Os caminhos dos itens já concluídos neste roadmap foram atualizados para `backend/`
-- [ ] **1.2 — Frontend mínimo em `frontend/`** (`feat/monorepo-frontend`), no Compose e no Caddy, com dois domínios: `DOMINIO` (API, sem mudança) e `DOMINIO_APP` (frontend, com `/api` na mesma origem). O perfil local sem HTTPS continua
+- [x] **1.2 — Frontend mínimo em `frontend/`** (`feat/monorepo-frontend`), no Compose e no Caddy, com dois domínios: `DOMINIO` (API, sem mudança) e `DOMINIO_APP` (frontend, com `/api` na mesma origem). O perfil local sem HTTPS continua. Vite, React e TypeScript strict com npm; imagem Caddy sem root, com CSP estrita e fontes no próprio site; job de CI próprio e o `testar-stack.sh` conferindo o frontend
 
 ### Etapa 2 — Base do frontend
 
