@@ -1,8 +1,10 @@
-# Proxy reverso com HTTPS na frente da API (perfil "producao" do docker-compose).
+# Proxy reverso com HTTPS na frente da API e do frontend (perfil "producao" do
+# docker-compose).
 #
-# O Caddy emite e renova sozinho o certificado do Let's Encrypt para o domínio
-# em DOMINIO (definido no .env) e redireciona HTTP para HTTPS. Para isso, o DNS
-# do domínio precisa apontar para o IP do servidor, com as portas 80 e 443 abertas.
+# O Caddy emite e renova sozinho os certificados do Let's Encrypt para os
+# domínios em DOMINIO (API) e DOMINIO_APP (frontend), definidos no .env, e
+# redireciona HTTP para HTTPS. Para isso, o DNS dos dois domínios precisa
+# apontar para o IP do servidor, com as portas 80 e 443 abertas.
 
 {$DOMINIO} {
 	# repassa para a API pela rede interna do Docker. O Caddy envia o IP real
@@ -15,4 +17,27 @@
 	# o HSTS e os demais cabeçalhos de segurança vêm da própria API
 	# (Spring Security); aqui só deixa de anunciar o servidor
 	header -Server
+}
+
+{$DOMINIO_APP} {
+	encode zstd gzip
+
+	header {
+		-Server
+		# o frontend não tem Spring Security para mandar o HSTS: ele sai daqui,
+		# com o mesmo valor que a API usa
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	# /api vai direto para a API, na mesma origem do frontend (sem CORS). Passar
+	# pelo container do frontend trocaria o IP do cliente pelo dele, e os limites
+	# de tentativas por IP valeriam para todos os usuários juntos
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# o resto é o frontend, que manda os próprios cabeçalhos de segurança (CSP)
+	handle {
+		reverse_proxy frontend:8080
+	}
 }

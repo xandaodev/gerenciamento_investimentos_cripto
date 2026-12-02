@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Teste de fumaça da imagem de produção: sobe o db e a api do docker-compose.yml
+# Teste de fumaça das imagens de produção: sobe o db, a api e o frontend do docker-compose.yml
 # num projeto isolado (nomes, portas e volumes próprios, com um .env gerado na
 # hora) e confere o que a produção depende:
 #
@@ -10,7 +10,9 @@
 #   - a JVM é o PID 1, com o heap limitado pela memória do container;
 #   - a porta de gerenciamento não é publicada;
 #   - os logs saem em JSON, com o ID da requisição;
-#   - "docker stop" encerra a JVM pelo SIGTERM (graceful shutdown), sem SIGKILL.
+#   - "docker stop" encerra a JVM pelo SIGTERM (graceful shutdown), sem SIGKILL;
+#   - o frontend fica "healthy", roda sem root, manda a CSP, devolve o index.html
+#     em qualquer rota da SPA e repassa /api para a API, na mesma origem.
 #
 # Uso: scripts/testar-stack.sh
 # Precisa de Docker com Compose 2.24 ou mais novo. Não usa o .env do projeto nem
@@ -19,12 +21,15 @@
 # IMAGEM_API=<imagem> usa uma imagem da API já construída pelo mesmo Dockerfile,
 # em vez de construí-la aqui. É o que o CI faz, para construir com o cache do
 # GitHub Actions e não baixar o Maven e as dependências a cada execução.
+# IMAGEM_FRONTEND=<imagem> faz o mesmo com a imagem do frontend.
 set -euo pipefail
 
 PROJETO=${PROJETO:-criptovision-teste-stack}
 PORTA_API=${PORTA_API:-18080}
 PORTA_DB=${PORTA_DB:-13307}
+PORTA_FRONT=${PORTA_FRONT:-15173}
 IMAGEM_API=${IMAGEM_API:-}
+IMAGEM_FRONTEND=${IMAGEM_FRONTEND:-}
 
 raiz=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -73,34 +78,46 @@ services:
     container_name: !reset null
     ports: !override
       - "127.0.0.1:$PORTA_DB:3306"
-  api:
+EOF
+
+# api e frontend: sem nome fixo, com outra porta e, se a imagem foi informada,
+# com ela pronta, sem build e sem tentar baixá-la de um registro
+servico() {
+    local nome=$1 porta=$2 imagem=$3
+    cat >> "$tmp/override.yml" <<EOF
+  $nome:
     container_name: !reset null
     ports: !override
-      - "127.0.0.1:$PORTA_API:8080"
+      - "127.0.0.1:$porta:8080"
 EOF
-
-construir=(--build)
-if [ -n "$IMAGEM_API" ]; then
-    # usa a imagem pronta, sem build e sem tentar baixá-la de um registro
-    cat >> "$tmp/override.yml" <<EOF
+    if [ -n "$imagem" ]; then
+        cat >> "$tmp/override.yml" <<EOF
     build: !reset null
-    image: $IMAGEM_API
+    image: $imagem
     pull_policy: never
 EOF
+        echo "Usando a imagem $imagem no serviço $nome."
+    fi
+}
+servico api "$PORTA_API" "$IMAGEM_API"
+servico frontend "$PORTA_FRONT" "$IMAGEM_FRONTEND"
+
+construir=(--build)
+if [ -n "$IMAGEM_API" ] && [ -n "$IMAGEM_FRONTEND" ]; then
     construir=()
-    echo "Usando a imagem da API $IMAGEM_API."
 fi
 
-echo "Subindo db + api (projeto $PROJETO)..."
-if ! dc up -d "${construir[@]}" --wait --wait-timeout 300 db api; then
+echo "Subindo db + api + frontend (projeto $PROJETO)..."
+if ! dc up -d "${construir[@]}" --wait --wait-timeout 300 db api frontend; then
     echo "A stack não ficou saudável em 5 minutos."
     dc ps -a
-    dc logs --tail 80 db api
+    dc logs --tail 80 db api frontend
     exit 1
 fi
 
 api=$(dc ps -q api)
 db=$(dc ps -q db)
+frontend=$(dc ps -q frontend)
 
 echo "Conferindo:"
 
@@ -142,6 +159,33 @@ fi
 
 conferir "porta de gerenciamento não publicada" "8080/tcp -> 127.0.0.1:$PORTA_API" \
     "$(docker port "$api" | tr -d '\r')"
+
+# frontend: o Caddy da imagem serve o build do Vite e repassa /api
+front="http://127.0.0.1:$PORTA_FRONT"
+conferir "frontend saudável (HEALTHCHECK da imagem)" "healthy" \
+    "$(docker inspect -f '{{.State.Health.Status}}' "$frontend")"
+conferir "frontend roda sem root (UID 10001)" "10001" \
+    "$(dc exec -T frontend id -u)"
+conferir "frontend não altera os próprios arquivos" "protegido" \
+    "$(dc exec -T frontend sh -c 'touch /srv/teste 2>/dev/null && echo gravou || echo protegido')"
+
+# os cabeçalhos vão para uma variável antes da busca, pelo mesmo motivo dos logs abaixo
+cabecalhos=$(curl -sS -D - -o /dev/null "$front/" | tr -d '\r' || true)
+if grep -qi "^content-security-policy: default-src 'self'" <<< "$cabecalhos"; then
+    ok "frontend manda a CSP"
+else
+    falhou "frontend sem a CSP: $cabecalhos"
+fi
+conferir "rota da SPA devolve o index.html" "200 text/html" \
+    "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$front/ativos/BTC" | cut -d';' -f1)"
+
+# o X-Request-Id é posto pela API: se ele volta, /api chegou nela
+cabecalhos=$(curl -sS -D - -o /dev/null "$front/api/v1/teste-da-stack" | tr -d '\r' || true)
+if grep -qi '^x-request-id: ' <<< "$cabecalhos"; then
+    ok "/api do frontend chega na API"
+else
+    falhou "/api do frontend não chegou na API: $cabecalhos"
+fi
 
 # 6 senhas erradas na mesma conta: a sexta é bloqueada e gera um log de aviso
 for i in 1 2 3 4 5 6; do
