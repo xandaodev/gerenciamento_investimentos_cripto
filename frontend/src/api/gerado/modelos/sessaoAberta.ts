@@ -12,6 +12,8 @@
 export interface SessaoAberta {
   /** Quando o token de acesso expira, em UTC. */
   expiraEm?: string;
+  /** Login normalizado da conta da sessão. O frontend o mostra no menu da conta, também quando a sessão é recuperada pelo cookie. */
+  login?: string;
   /** Token de acesso (JWT). Fica só na memória do frontend, nunca no localStorage. */
   tokenAcesso?: string;
 }

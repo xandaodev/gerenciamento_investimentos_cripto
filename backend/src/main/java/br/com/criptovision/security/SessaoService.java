@@ -218,6 +218,7 @@ public class SessaoService {
             tokenService.emitir(usuario, propriedades.validadeAcesso());
 
         return new SessaoAberta(
+            usuario.getLogin(),
             acesso.token(),
             acesso.expiraEm(),
             tokenDeRenovacao,
@@ -244,10 +245,11 @@ public class SessaoService {
     }
 
     /**
-     * O que vai para o cliente: o token de acesso no corpo e o de renovação no cookie,
-     * que vale até o token expirar.
+     * O que vai para o cliente: o login e o token de acesso no corpo e o de renovação no
+     * cookie, que vale até o token expirar.
      */
     public record SessaoAberta(
+        String login,
         String tokenAcesso,
         Instant acessoExpiraEm,
         String tokenDeRenovacao,

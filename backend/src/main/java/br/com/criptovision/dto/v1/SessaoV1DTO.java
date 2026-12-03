@@ -18,6 +18,13 @@ import java.time.Instant;
 public record SessaoV1DTO(
 
     @Schema(
+        description = "Login normalizado da conta da sessão. O frontend o mostra no menu "
+            + "da conta, também quando a sessão é recuperada pelo cookie.",
+        example = "alexandre.dev"
+    )
+    String login,
+
+    @Schema(
         description = "Token de acesso (JWT). Fica só na memória do frontend, nunca no "
             + "localStorage.",
         example = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.exemplo.assinatura"
@@ -29,7 +36,7 @@ public record SessaoV1DTO(
 ) {
 
     public static SessaoV1DTO de(SessaoAberta sessao) {
-        return new SessaoV1DTO(sessao.tokenAcesso(), sessao.acessoExpiraEm());
+        return new SessaoV1DTO(sessao.login(), sessao.tokenAcesso(), sessao.acessoExpiraEm());
     }
 
     // o token nunca vai para um log por engano

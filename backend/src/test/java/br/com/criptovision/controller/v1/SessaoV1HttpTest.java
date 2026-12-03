@@ -173,6 +173,7 @@ class SessaoV1HttpTest {
 
         MvcResult resposta = abrirSessao("sessao.login")
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.login").value("sessao.login"))
             .andExpect(jsonPath("$.tokenAcesso").isString())
             .andExpect(jsonPath("$.expiraEm").value("2026-12-02T12:10:00Z"))
             .andReturn();
@@ -244,8 +245,11 @@ class SessaoV1HttpTest {
         String primeiro = cookieDe(abrirSessao("sessao.gira").andReturn());
 
         relogio.avancar(Duration.ofMinutes(9));
+        // o login volta também na renovação: é como o frontend sabe quem está
+        // conectado ao recuperar a sessão pelo cookie
         MvcResult renovada = renovar(primeiro)
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.login").value("sessao.gira"))
             .andExpect(jsonPath("$.expiraEm").value("2026-12-02T12:19:00Z"))
             .andReturn();
 
