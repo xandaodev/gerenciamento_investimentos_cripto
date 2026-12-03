@@ -27,17 +27,20 @@ import type {
 import type {
   CambioUsdBrl,
   ContaCriada,
+  CotacaoDoAtivo,
   Credenciais,
   DadosDaNovaConta,
   DadosDaTransacao,
   DetalheDoAtivo,
   ListarTransacoesParams,
+  ObterVelasParams,
   PaginaDeTransacoes,
   ProblemaApi,
   ResumoDaCarteira,
   SessaoAberta,
   TotaisDaCarteira,
-  TransacaoDoUsuario
+  TransacaoDoUsuario,
+  VelasDoAtivo
 } from './modelos';
 
 import { clienteHttp } from '../cliente-http';
@@ -185,6 +188,135 @@ export function useObterAtivo<TData = Awaited<ReturnType<typeof obterAtivo>>, TE
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getObterAtivoQueryOptions(ticker,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getObterVelasUrl = (ticker: string,
+    params?: ObterVelasParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ativos/${ticker}/velas?${stringifiedParams}` : `/api/v1/ativos/${ticker}/velas`
+}
+
+/**
+ * As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).
+ * @summary Obter as velas de um ativo
+ */
+export const obterVelas = async (ticker: string,
+    params?: ObterVelasParams, options?: Parameters<typeof clienteHttp>[1]): Promise<VelasDoAtivo> => {
+
+  return clienteHttp<VelasDoAtivo>(getObterVelasUrl(ticker,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getObterVelasQueryKey = (ticker: string,
+    params?: ObterVelasParams,) => {
+    return [
+    `/api/v1/ativos/${ticker}/velas`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getObterVelasQueryOptions = <TData = Awaited<ReturnType<typeof obterVelas>>, TError = ErrorType<ProblemaApi>>(ticker: string,
+    params?: ObterVelasParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterVelas>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObterVelasQueryKey(ticker,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obterVelas>>> = ({ signal }) => obterVelas(ticker,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: ticker !== null && ticker !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obterVelas>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObterVelasQueryResult = NonNullable<Awaited<ReturnType<typeof obterVelas>>>
+export type ObterVelasQueryError = ErrorType<ProblemaApi>
+
+
+/**
+ * As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).
+ * @summary Obter as velas de um ativo
+ */
+export function useObterVelas<TData = Awaited<ReturnType<typeof obterVelas>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string,
+    params: undefined |  ObterVelasParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterVelas>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterVelas>>,
+          TError,
+          Awaited<ReturnType<typeof obterVelas>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).
+ * @summary Obter as velas de um ativo
+ */
+export function useObterVelas<TData = Awaited<ReturnType<typeof obterVelas>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string,
+    params?: ObterVelasParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterVelas>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterVelas>>,
+          TError,
+          Awaited<ReturnType<typeof obterVelas>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).
+ * @summary Obter as velas de um ativo
+ */
+export function useObterVelas<TData = Awaited<ReturnType<typeof obterVelas>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string,
+    params?: ObterVelasParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterVelas>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).
+ * @summary Obter as velas de um ativo
+ */
+export function useObterVelas<TData = Awaited<ReturnType<typeof obterVelas>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string,
+    params?: ObterVelasParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterVelas>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObterVelasQueryOptions(ticker,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -614,6 +746,120 @@ export const useCadastrarConta = <TError = ErrorType<ProblemaApi>,
       > => {
       return useMutation(getCadastrarContaMutationOptions(options), queryClient);
     }
+
+export const getObterCotacaoUrl = (ticker: string,) => {
+
+
+
+
+  return `/api/v1/cotacoes/${ticker}`
+}
+
+/**
+ * Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.
+ * @summary Obter a cotação de um ativo
+ */
+export const obterCotacao = async (ticker: string, options?: Parameters<typeof clienteHttp>[1]): Promise<CotacaoDoAtivo> => {
+
+  return clienteHttp<CotacaoDoAtivo>(getObterCotacaoUrl(ticker),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getObterCotacaoQueryKey = (ticker: string,) => {
+    return [
+    `/api/v1/cotacoes/${ticker}`
+    ] as const;
+    }
+
+
+export const getObterCotacaoQueryOptions = <TData = Awaited<ReturnType<typeof obterCotacao>>, TError = ErrorType<ProblemaApi>>(ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCotacao>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObterCotacaoQueryKey(ticker);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obterCotacao>>> = ({ signal }) => obterCotacao(ticker, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: ticker !== null && ticker !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obterCotacao>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObterCotacaoQueryResult = NonNullable<Awaited<ReturnType<typeof obterCotacao>>>
+export type ObterCotacaoQueryError = ErrorType<ProblemaApi>
+
+
+/**
+ * Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.
+ * @summary Obter a cotação de um ativo
+ */
+export function useObterCotacao<TData = Awaited<ReturnType<typeof obterCotacao>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCotacao>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterCotacao>>,
+          TError,
+          Awaited<ReturnType<typeof obterCotacao>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.
+ * @summary Obter a cotação de um ativo
+ */
+export function useObterCotacao<TData = Awaited<ReturnType<typeof obterCotacao>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCotacao>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterCotacao>>,
+          TError,
+          Awaited<ReturnType<typeof obterCotacao>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.
+ * @summary Obter a cotação de um ativo
+ */
+export function useObterCotacao<TData = Awaited<ReturnType<typeof obterCotacao>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCotacao>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.
+ * @summary Obter a cotação de um ativo
+ */
+export function useObterCotacao<TData = Awaited<ReturnType<typeof obterCotacao>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCotacao>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObterCotacaoQueryOptions(ticker,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getAbrirSessaoUrl = () => {
 

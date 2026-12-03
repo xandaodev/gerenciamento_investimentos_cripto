@@ -880,7 +880,7 @@ Regras:
 
 O cálculo antigo era compras menos vendas ao preço de venda, chamado de "Patrimônio Total Investido: R$". Ele ficava menor, ou até negativo, depois de uma venda com lucro, e mostrava "R$" para valores em USDT.
 
-O lucro realizado está no resumo do `/api/v1` (seção 20) e no detalhe do ativo (seção 20.1). Ele não é a diferença entre o recebido e o aportado: essa diferença mistura o custo do que ainda está na carteira.
+O lucro realizado está no resumo do `/api/v1` (seção 21) e no detalhe do ativo (seção 20.1). Ele não é a diferença entre o recebido e o aportado: essa diferença mistura o custo do que ainda está na carteira.
 
 ---
 
@@ -939,6 +939,26 @@ porcentagemPNL =
 
 ---
 
+## 20.1 Detalhe do ativo
+
+O `GET /api/v1/ativos/{ticker}` devolve um ativo do usuário autenticado:
+
+* saldo, preço médio, custo da posição e total comprado;
+* lucro realizado;
+* cotação, valor atual, PNL não realizado (valor e percentual), PNL total e variação de 24 horas, todos nulos sem cotação;
+* número de transações e data da primeira compra;
+* as transações do ativo, da mais nova para a mais antiga.
+
+Regras:
+
+* o ticker é normalizado como no cadastro (`bitcoin` vira `BTC`) e precisa ter de 1 a 20 letras e números (`400` fora disso);
+* o cálculo é o mesmo do resumo: o replay só das transações do ativo dá o mesmo resultado, porque um ativo não afeta o outro;
+* um ativo já vendido por inteiro também tem detalhe, com saldo, custo e preço médio zero, PNL não realizado zero e o realizado;
+* sem nenhuma transação do ativo, a resposta é `404`, a mesma de um ativo que só outro usuário tem: a resposta nunca revela o histórico de outra conta;
+* como no resumo, uma cotação indisponível não vira zero nem derruba a resposta.
+
+---
+
 ## 21. PNL total da carteira
 
 O PNL total é a soma do PNL não realizado de todos os ativos com saldo positivo e com cotação disponível. Ativos sem cotação ficam fora dessa soma.
@@ -948,10 +968,24 @@ PNL total =
 soma dos lucros e prejuízos não realizados
 ```
 
-O PNL total atual não inclui:
+Esse é o PNL total do resumo atual (`/carteira/resumo`). As taxas entram nele pelo custo da posição (seção 6). O lucro realizado não entra: ele está no resumo do `/api/v1`, abaixo.
 
-* lucro realizado;
-* taxas;
+### PNL realizado e total no resumo do `/api/v1`
+
+O `/api/v1/carteira/resumo` também devolve:
+
+| Campo | Regra |
+| --- | --- |
+| `pnlRealizado` | soma do lucro realizado (seção 10) de todos os ativos: os da carteira e os já vendidos por inteiro |
+| `pnlTotal` | `pnlRealizado + pnlNaoRealizado`: o resultado histórico da carteira |
+| `ativos[].pnlRealizado` | o lucro realizado do ativo |
+| `ativos[].pnlTotal` | realizado + não realizado do ativo; nulo sem cotação, porque falta o não realizado |
+| `encerrados` | os ativos com transações e saldo zero, com o `pnlRealizado` de cada um, em ordem de ticker |
+
+Sem a lista de encerrados, um ativo vendido por inteiro sumiria do resumo e levaria junto o lucro realizado dele. Com cotações parciais, o `pnlTotal` inclui todo o realizado, mas só o não realizado das posições com cotação, como o `pnlNaoRealizado` (veja `cotacoesParciais`). O resumo atual (`/carteira/resumo`, lido pelo Carteira Geral) não muda.
+
+Nenhum dos dois inclui:
+
 * impostos;
 * spread;
 * custos de saque;
@@ -994,38 +1028,28 @@ variação em valor = patrimônio atual − patrimônio anterior
 
 com o patrimônio anterior na mesma escala de 12 casas usada no percentual, e zero quando o patrimônio anterior estimado é zero.
 
-### PNL realizado e total no resumo do `/api/v1`
+---
 
-O `/api/v1/carteira/resumo` também devolve:
+## 22.1 Velas e cotação avulsa
 
-| Campo | Regra |
-| --- | --- |
-| `pnlRealizado` | soma do lucro realizado (seção 10) de todos os ativos: os da carteira e os já vendidos por inteiro |
-| `pnlTotal` | `pnlRealizado + pnlNaoRealizado`: o resultado histórico da carteira |
-| `ativos[].pnlRealizado` | o lucro realizado do ativo |
-| `ativos[].pnlTotal` | realizado + não realizado do ativo; nulo sem cotação, porque falta o não realizado |
-| `encerrados` | os ativos com transações e saldo zero, com o `pnlRealizado` de cada um, em ordem de ticker |
+São dados de mercado, sem relação com a carteira: qualquer usuário autenticado consulta qualquer ativo, mesmo sem tê-lo.
 
-Sem a lista de encerrados, um ativo vendido por inteiro sumiria do resumo e levaria junto o lucro realizado dele. Com cotações parciais, o `pnlTotal` inclui todo o realizado, mas só o não realizado das posições com cotação, como o `pnlNaoRealizado` (veja `cotacoesParciais`). O resumo atual (`/carteira/resumo`, lido pelo Carteira Geral) não muda.
+### Velas (`GET /api/v1/ativos/{ticker}/velas`)
 
-## 20.1 Detalhe do ativo
+As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, com o instante de abertura (UTC), a abertura, a máxima, a mínima, o fechamento e o volume, em texto exato.
 
-O `GET /api/v1/ativos/{ticker}` devolve um ativo do usuário autenticado:
+* **Intervalos:** `15m`, `1h`, `4h`, `1d` (padrão), `1w` e `1M` (mês; `1m` minúsculo é recusado). **Limite:** de 1 a 500 velas, as mais recentes (padrão 200). Fora disso, `400`.
+* A vela mais recente pode ainda estar em formação: o fechamento dela é o último preço.
+* **Cache por ticker e intervalo**, com tempo que cresce com o intervalo: 30 segundos no `15m`, 1 minuto no `1h`, 2 minutos no `4h`, 5 minutos no `1d`, 15 minutos no `1w` e 30 minutos no `1M`. Cada consulta à Binance traz as 500 velas mais recentes, e um limite menor sai do mesmo cache.
+* **Binance fora do ar:** as velas da consulta anterior, de até 1 dia, marcadas com `desatualizadas: true` e com o `obtidasEm` daquela consulta. Sem consulta anterior, `503`. Nunca uma série vazia ou zerada.
+* **Par que a Binance não tem:** `400`. O ticker fica guardado como inválido por 10 minutos, para tickers inventados não virarem uma consulta cada.
+* **USDT:** `400` com mensagem clara. É a moeda de referência, vale sempre 1 e não tem par.
 
-* saldo, preço médio, custo da posição e total comprado;
-* lucro realizado;
-* cotação, valor atual, PNL não realizado (valor e percentual), PNL total e variação de 24 horas, todos nulos sem cotação;
-* número de transações e data da primeira compra;
-* as transações do ativo, da mais nova para a mais antiga.
+### Cotação avulsa (`GET /api/v1/cotacoes/{ticker}`)
 
-Regras:
+O preço e a variação de 24 horas de qualquer ativo, com as mesmas regras do resumo (seção 20): cache, cotação anterior marcada como desatualizada com a Binance fora do ar, `400` para ticker que a Binance não tem e `503` sem cotação anterior. O USDT vale 1, com variação zero. A tela de nova transação usa este endpoint para o preço de um ativo que o usuário ainda não tem.
 
-* o ticker é normalizado como no cadastro (`bitcoin` vira `BTC`) e precisa ter de 1 a 20 letras e números (`400` fora disso);
-* o cálculo é o mesmo do resumo: o replay só das transações do ativo dá o mesmo resultado, porque um ativo não afeta o outro;
-* um ativo já vendido por inteiro também tem detalhe, com saldo, custo e preço médio zero, PNL não realizado zero e o realizado;
-* sem nenhuma transação do ativo, a resposta é `404`, a mesma de um ativo que só outro usuário tem: a resposta nunca revela o histórico de outra conta;
-* como no resumo, uma cotação indisponível não vira zero nem derruba a resposta.
-
+Nos dois endpoints, o ticker é normalizado como no cadastro (`bitcoin` vira `BTC`) e precisa ter de 1 a 20 letras e números.
 ---
 
 ## 23. Simulação de DCA

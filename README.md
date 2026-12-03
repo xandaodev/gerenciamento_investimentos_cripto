@@ -100,6 +100,8 @@ O frontend novo usa o `/api/v1`, ao lado das rotas acima, que não mudam. Os cá
 | `POST` | `/api/v1/sessao` | Login do frontend: token de acesso de 10 minutos no corpo e o de renovação no cookie |
 | `POST` | `/api/v1/sessao/renovacao` | Troca o cookie por um novo e devolve um token de acesso novo |
 | `POST` | `/api/v1/sessao/encerramento` | Logout deste dispositivo: encerra a sessão e apaga o cookie |
+| `GET` | `/api/v1/ativos/{ticker}/velas?intervalo=&limite=` | Velas do par com USDT na Binance, para o gráfico (`15m`, `1h`, `4h`, `1d`, `1w` ou `1M`; até 500, padrão 200), com cache por intervalo |
+| `GET` | `/api/v1/cotacoes/{ticker}` | Cotação atual de qualquer ativo (preço e variação de 24 horas). O USDT vale 1 |
 | `GET` | `/api/v1/cambio/usd-brl` | Dólar pela PTAX de fechamento do Banco Central (venda, compra, variação e a data do boletim). Não é tempo real |
 
 A renovação e o encerramento exigem o cabeçalho `Origin` do app e `X-CriptoVision-Sessao: 1` (proteção contra CSRF). O cookie `__Secure-cv_refresh` é `HttpOnly`, `Secure`, `SameSite=Strict` e só vai para `/api/v1/sessao`. As regras estão em [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) ("Sessão do frontend").

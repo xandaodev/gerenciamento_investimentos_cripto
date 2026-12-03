@@ -18,7 +18,7 @@
     "description" : "Mesma origem"
   } ],
   "tags" : [ {
-    "description" : "Detalhe de cada ativo da carteira autenticada.",
+    "description" : "Detalhe de cada ativo da carteira autenticada e as velas do gráfico.",
     "name" : "Ativos"
   }, {
     "description" : "Resumo e totais da carteira autenticada.",
@@ -26,6 +26,9 @@
   }, {
     "description" : "Cadastro de contas.",
     "name" : "Contas"
+  }, {
+    "description" : "Cotação atual de qualquer ativo negociado contra o USDT.",
+    "name" : "Cotações"
   }, {
     "description" : "Câmbio USD/BRL pela PTAX do Banco Central.",
     "name" : "Câmbio"
@@ -98,6 +101,94 @@
           "bearerAuth" : [ ]
         } ],
         "summary" : "Obter o detalhe de um ativo",
+        "tags" : [ "Ativos" ]
+      }
+    },
+    "/api/v1/ativos/{ticker}/velas" : {
+      "get" : {
+        "description" : "As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).",
+        "operationId" : "obterVelas",
+        "parameters" : [ {
+          "description" : "Ticker do ativo.",
+          "example" : "BTC",
+          "in" : "path",
+          "name" : "ticker",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9]{1,20}$"
+          }
+        }, {
+          "description" : "Intervalo de cada vela.",
+          "in" : "query",
+          "name" : "intervalo",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "1d",
+            "enum" : [ "15m", "1h", "4h", "1d", "1w", "1M" ],
+            "pattern" : "^(15m|1h|4h|1d|1w|1M)$"
+          }
+        }, {
+          "description" : "Quantas velas, as mais recentes (de 1 a 500).",
+          "example" : 200,
+          "in" : "query",
+          "name" : "limite",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200,
+            "maximum" : 500,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VelasDoAtivo"
+                }
+              }
+            },
+            "description" : "Velas encontradas."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Ticker, intervalo ou limite inválido, USDT, ou par que a Binance não negocia."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Binance indisponível e nenhuma consulta anterior guardada."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter as velas de um ativo",
         "tags" : [ "Ativos" ]
       }
     },
@@ -268,6 +359,70 @@
         },
         "summary" : "Cadastrar conta",
         "tags" : [ "Contas" ]
+      }
+    },
+    "/api/v1/cotacoes/{ticker}" : {
+      "get" : {
+        "description" : "Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.",
+        "operationId" : "obterCotacao",
+        "parameters" : [ {
+          "description" : "Ticker do ativo.",
+          "example" : "BTC",
+          "in" : "path",
+          "name" : "ticker",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9]{1,20}$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CotacaoDoAtivo"
+                }
+              }
+            },
+            "description" : "Cotação encontrada."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Ticker fora do formato ou que a Binance não negocia contra o USDT."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Binance indisponível e nenhuma cotação anterior guardada."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter a cotação de um ativo",
+        "tags" : [ "Cotações" ]
       }
     },
     "/api/v1/sessao" : {
@@ -826,6 +981,45 @@
             "type" : "string",
             "description" : "Login normalizado da conta.",
             "example" : "alexandre.dev"
+          }
+        }
+      },
+      "CotacaoDoAtivo" : {
+        "type" : "object",
+        "description" : "A cotação atual de um ativo, em USDT, como texto decimal.",
+        "properties" : {
+          "atualizadaEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Horário da cotação, em UTC.",
+            "example" : "2026-12-03T15:00:00Z"
+          },
+          "desatualizada" : {
+            "type" : "boolean",
+            "description" : "Se a cotação é um valor anterior guardado, porque a Binance está indisponível.",
+            "example" : false
+          },
+          "moeda" : {
+            "type" : "string",
+            "description" : "Moeda do preço.",
+            "example" : "USDT"
+          },
+          "preco" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Último preço. O USDT vale sempre 1.",
+            "example" : "65012.3"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Ticker do ativo.",
+            "example" : "BTC"
+          },
+          "variacao24hPercentual" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Variação nas últimas 24 horas, em percentual.",
+            "example" : "2.35"
           }
         }
       },
@@ -1439,6 +1633,88 @@
             "format" : "decimal",
             "description" : "Valor bruto da operação (quantidade × preço unitário), sem a taxa.",
             "example" : "960"
+          }
+        }
+      },
+      "Vela" : {
+        "type" : "object",
+        "description" : "Uma vela do par do ativo contra o USDT. Preços em USDT, como texto decimal.",
+        "properties" : {
+          "abertaEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Início do intervalo, em UTC.",
+            "example" : "2026-12-03T00:00:00Z"
+          },
+          "abertura" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço de abertura.",
+            "example" : "64210.5"
+          },
+          "fechamento" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço de fechamento. Na vela mais recente, ainda em formação, é o último preço.",
+            "example" : "65012.3"
+          },
+          "maxima" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço máximo.",
+            "example" : "65400"
+          },
+          "minima" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço mínimo.",
+            "example" : "63980.01"
+          },
+          "volume" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Volume negociado, na quantidade do ativo.",
+            "example" : "1520.448"
+          }
+        }
+      },
+      "VelasDoAtivo" : {
+        "type" : "object",
+        "description" : "As velas de um ativo, da mais antiga para a mais nova.",
+        "properties" : {
+          "desatualizadas" : {
+            "type" : "boolean",
+            "description" : "Se a Binance estava indisponível e as velas são de uma consulta anterior.",
+            "example" : false
+          },
+          "intervalo" : {
+            "type" : "string",
+            "description" : "Intervalo de cada vela.",
+            "enum" : [ "15m", "1h", "4h", "1d", "1w", "1M" ],
+            "example" : "1d"
+          },
+          "moeda" : {
+            "type" : "string",
+            "description" : "Moeda dos preços.",
+            "example" : "USDT"
+          },
+          "obtidasEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando a Binance devolveu estas velas, em UTC.",
+            "example" : "2026-12-03T15:00:00Z"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Ticker do ativo.",
+            "example" : "BTC"
+          },
+          "velas" : {
+            "type" : "array",
+            "description" : "As velas, da mais antiga para a mais nova.",
+            "items" : {
+              "$ref" : "#/components/schemas/Vela"
+            }
           }
         }
       }

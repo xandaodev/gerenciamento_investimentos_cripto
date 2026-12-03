@@ -22,6 +22,32 @@ export const ObterAtivoResponse = zod.unknown()
 
 
 /**
+ * As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais nova, para o gráfico. Não exige que o ativo esteja na carteira. Ficam em cache por ticker e intervalo, de 30 segundos (15m) a 30 minutos (1M); com a Binance fora do ar, vêm as da consulta anterior, marcadas como desatualizadas. O USDT não tem velas (400).
+ * @summary Obter as velas de um ativo
+ */
+export const obterVelasPathTickerRegExp = new RegExp('^[A-Za-z0-9]{1,20}$');
+
+
+export const ObterVelasParams = zod.object({
+  "ticker": zod.string().regex(obterVelasPathTickerRegExp).describe('Ticker do ativo.')
+})
+
+export const obterVelasQueryIntervaloDefault = `1d`;
+export const obterVelasQueryLimiteDefault = 200;
+export const obterVelasQueryLimiteMin = 1;
+export const obterVelasQueryLimiteMax = 500;
+
+
+
+export const ObterVelasQueryParams = zod.object({
+  "intervalo": zod.enum(['15m', '1h', '4h', '1d', '1w', '1M']).default(obterVelasQueryIntervaloDefault).describe('Intervalo de cada vela.'),
+  "limite": zod.int().min(obterVelasQueryLimiteMin).max(obterVelasQueryLimiteMax).default(obterVelasQueryLimiteDefault).describe('Quantas velas, as mais recentes (de 1 a 500).')
+})
+
+export const ObterVelasResponse = zod.unknown()
+
+
+/**
  * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
  * @summary Obter o câmbio USD/BRL
  */
@@ -62,6 +88,20 @@ export const CadastrarContaBody = zod.object({
 }).describe('Login e senha da conta a criar.')
 
 export const CadastrarContaResponse = zod.void()
+
+
+/**
+ * Preço e variação de 24 horas, com o mesmo cache e a mesma tolerância a falhas do resumo: com a Binance fora do ar, a última cotação guardada, marcada como desatualizada. O ticker é normalizado (bitcoin → BTC); o USDT vale sempre 1.
+ * @summary Obter a cotação de um ativo
+ */
+export const obterCotacaoPathTickerRegExp = new RegExp('^[A-Za-z0-9]{1,20}$');
+
+
+export const ObterCotacaoParams = zod.object({
+  "ticker": zod.string().regex(obterCotacaoPathTickerRegExp).describe('Ticker do ativo.')
+})
+
+export const ObterCotacaoResponse = zod.unknown()
 
 
 /**

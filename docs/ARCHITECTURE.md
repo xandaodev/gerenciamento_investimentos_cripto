@@ -146,7 +146,8 @@ Em `controller.v1`, o contrato do frontend novo (`/api/v1`, decisão A do `PLANO
 * `SessaoV1Controller`: `/api/v1/sessao` (login), `/renovacao` e `/encerramento`, a sessão do frontend com o token de renovação em cookie;
 * `ContaV1Controller`: `/api/v1/contas`, o cadastro, com as regras e o limite do `/auth/register`;
 * `CambioV1Controller`: `/api/v1/cambio/usd-brl`, a PTAX mais recente (seção 9.1);
-* `AtivoV1Controller`: `/api/v1/ativos/{ticker}`, o detalhe de um ativo (`CarteiraService.detalharAtivo`, que faz o replay só das transações do ativo e devolve um `DetalheDoAtivo`).
+* `AtivoV1Controller`: `/api/v1/ativos/{ticker}`, o detalhe de um ativo (`CarteiraService.detalharAtivo`, que faz o replay só das transações do ativo e devolve um `DetalheDoAtivo`), e `/api/v1/ativos/{ticker}/velas`, as velas do gráfico (`VelasService`);
+* `CotacaoV1Controller`: `/api/v1/cotacoes/{ticker}`, a cotação avulsa de qualquer ativo, pelo `CotacaoService.buscarCotacao`.
 
 Os controllers v1 usam injeção por construtor e nunca devolvem entidades.
 
@@ -163,7 +164,8 @@ Classes atuais:
 * `BinanceTicker24hResponse`: resposta do endpoint `/ticker/24hr`;
 * `CotacaoMercado`: cotação de um ativo (preço, variação de 24 horas, horário e indicação de cotação desatualizada);
 * `ResultadoCotacoes`: resultado de uma consulta em lote, com as cotações obtidas e os tickers indisponíveis;
-* `TickerNormalizer`: normalização de tickers e de nomes conhecidos.
+* `TickerNormalizer`: normalização de tickers e de nomes conhecidos;
+* `VelasService`, `ConsultaDeVelas`, `VelasClient` e `BinanceVelasClient`: as velas do gráfico (seção 9, "Velas"), com `IntervaloDeVela`, `Vela` e `VelasDoAtivo`.
 
 ### `cambio`
 
@@ -193,7 +195,7 @@ Classes atuais:
 * `AportePorMoedaProjection`;
 * `ProblemaApiDTO` e `ErroCampoDTO` (usados para documentar no Swagger o formato das respostas de erro).
 
-Em `dto.v1`, os records do `/api/v1` (`ResumoCarteiraV1DTO`, `PosicaoV1DTO`, `TotaisCarteiraV1DTO`, `TransacaoV1DTO`, `PaginaTransacoesV1DTO` e `TransacaoV1RequestDTO`) e a anotação `@DecimalTexto`. Ela faz todo `BigDecimal` trafegar como string decimal (`"64000.5"`): na saída, em notação comum e sem zeros à direita (`DecimalTextoJson.formatar`); na entrada, só texto no formato `^-?\d+(\.\d+)?$`, e um número JSON responde 400. Cada campo também tem `@Schema(type = "string", format = "decimal")`, e o `DecimaisComoTextoV1Test` falha se faltar um dos dois. Os nomes dos schemas do v1 não repetem os dos endpoints atuais (`ResumoDaCarteira`, `PosicaoDaCarteira`, `TotaisDaCarteira`, `TransacaoDoUsuario`, `PaginaDeTransacoes`, `DadosDaTransacao`, `Credenciais`, `SessaoAberta`, `DadosDaNovaConta`, `ContaCriada`). Os records com senha ou token (`CredenciaisV1DTO`, `NovaContaV1DTO`, `SessaoV1DTO`) sobrescrevem o `toString`, para que o valor nunca vá para um log.
+Em `dto.v1`, os records do `/api/v1` (`ResumoCarteiraV1DTO`, `PosicaoV1DTO`, `TotaisCarteiraV1DTO`, `TransacaoV1DTO`, `PaginaTransacoesV1DTO`, `TransacaoV1RequestDTO`, `AtivoV1DTO`, `PosicaoEncerradaV1DTO`, `VelasV1DTO`, `VelaV1DTO`, `CotacaoV1DTO` e outros) e a anotação `@DecimalTexto`. Ela faz todo `BigDecimal` trafegar como string decimal (`"64000.5"`): na saída, em notação comum e sem zeros à direita (`DecimalTextoJson.formatar`); na entrada, só texto no formato `^-?\d+(\.\d+)?$`, e um número JSON responde 400. Cada campo também tem `@Schema(type = "string", format = "decimal")`, e o `DecimaisComoTextoV1Test` falha se faltar um dos dois. Os nomes dos schemas do v1 não repetem os dos endpoints atuais (`ResumoDaCarteira`, `PosicaoDaCarteira`, `TotaisDaCarteira`, `TransacaoDoUsuario`, `PaginaDeTransacoes`, `DadosDaTransacao`, `Credenciais`, `SessaoAberta`, `DadosDaNovaConta`, `ContaCriada`, `DetalheDoAtivo`, `PosicaoEncerrada`, `VelasDoAtivo`, `Vela`, `CotacaoDoAtivo`). Os records com senha ou token (`CredenciaisV1DTO`, `NovaContaV1DTO`, `SessaoV1DTO`) sobrescrevem o `toString`, para que o valor nunca vá para um log.
 
 ### `exception`
 
@@ -939,13 +941,14 @@ URL-base padrão (endpoint público de dados de mercado):
 https://data-api.binance.vision/api/v3
 ```
 
-Endpoint externo utilizado:
+Endpoints externos utilizados:
 
 ```text
 /ticker/24hr
+/klines
 ```
 
-Ele é chamado com `symbol` (um par) ou `symbols` (lote de até 20 pares por requisição).
+O `/ticker/24hr` é chamado com `symbol` (um par) ou `symbols` (lote de até 20 pares por requisição). O `/klines` traz as velas de um par (seção "Velas", abaixo).
 
 A integração é utilizada para:
 
@@ -1043,6 +1046,16 @@ cotacoes.circuit-breaker.chamada-lenta=${COTACOES_CIRCUIT_BREAKER_CHAMADA_LENTA:
 ### Região do servidor
 
 A Binance recusa consultas de algumas regiões (os EUA, por exemplo) com HTTP `451`. Isso não tem conserto no código: o servidor precisa estar numa região aceita. O README mostra como conferir da VPS antes do deploy. Se acontecer em produção, o log mostra um ERROR com o `451`, o circuito abre e o resumo segue com as cotações anteriores, até elas passarem de 15 minutos.
+
+### Velas
+
+O `GET /api/v1/ativos/{ticker}/velas` (as regras estão na seção 22.1 de `docs/BUSINESS_RULES.md`) usa o `/klines` da Binance com as mesmas proteções das cotações:
+
+* `BinanceVelasClient` (interface `VelasClient`): o mesmo `RestClient`, montado por `BinanceCotacaoClient.criarRestClient` com os timeouts de `cotacoes.http.*`, e o mesmo tratamento de status (`400` vira ticker inválido; `418`, `429` e `451` vão para o log e viram indisponibilidade). Cada vela vem como um array, com os instantes em milissegundos e os preços em texto, convertidos para `BigDecimal` exatos. Uma linha fora do formato ou com valor negativo é falha do provedor, nunca zero. É um bean separado do `BinanceCotacaoClient` para os testes trocarem um sem o outro;
+* `ConsultaDeVelas`: consultas iguais e simultâneas (ticker, intervalo, início e limite) esperam a mesma chamada, e toda chamada passa pelo circuit breaker da Binance, o mesmo das cotações: velas e cotações abrem e fecham o circuito juntas, porque o limite de requisições da Binance é por IP;
+* `VelasService`: o cache (Caffeine, até 2.000 pares de ticker e intervalo), com o tempo de cada intervalo em `IntervaloDeVela` (de 30 segundos no `15m` a 30 minutos no `1M`), medido pelo `Clock`. Cada consulta traz as 500 velas mais recentes, e um limite menor sai do mesmo cache. Com a Binance fora do ar, devolve a consulta anterior de até 1 dia, marcada como desatualizada; um ticker que a Binance não conhece fica guardado por 10 minutos. O USDT responde `400` antes de qualquer chamada.
+
+A 2.4d usa o mesmo `VelasClient`, com o `startTime`, para carregar os fechamentos diários desde a primeira transação.
 
 ### Limitações atuais
 
@@ -1154,6 +1167,8 @@ Todos os endpoints de transações, carteira e análises exigem autenticação e
 GET    /api/v1/carteira/resumo
 GET    /api/v1/carteira/totais
 GET    /api/v1/ativos/{ticker}
+GET    /api/v1/ativos/{ticker}/velas?intervalo=&limite=
+GET    /api/v1/cotacoes/{ticker}
 GET    /api/v1/transacoes?ticker=&tipo=&de=&ate=&pagina=&tamanho=
 POST   /api/v1/transacoes
 GET    /api/v1/transacoes/{id}
@@ -1508,6 +1523,7 @@ Principais grupos:
 * `SessaoRefreshTest` (regras da entidade: validade de 7 dias, prazo de 30 dias da família, rotação, reuso e versão), `TokenDeRenovacaoTest` (tamanho, unicidade, vetor conhecido do SHA-256 e formato do cookie) e `SessaoPropertiesTest` (validação de `sessao.*`, atributos do cookie, o cookie sem `Secure` e a recusa de subir assim atrás de um proxy);
 * `SessaoV1HttpTest`, que verifica por `MockMvc`, com um relógio ajustável no contexto: o cadastro sem sessão e o limite dividido com o `/auth/register`; o login com o cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path`), só o hash no banco, o token de acesso valendo nas rotas novas e antigas e expirando em 10 minutos; os contadores de falhas divididos com o `/auth/login`; a rotação; o reuso derrubando a família inteira, com a métrica; a validade de 7 dias renovada a cada uso e o prazo de 30 dias; o logout geral, a troca de senha e a exclusão da conta derrubando a renovação; o `403` sem `Origin`, com `Origin` de fora ou sem o cabeçalho próprio, sem gastar o token; o `429` da renovação; o encerramento de um dispositivo só; a limpeza; e as sessões na exportação, sem hash;
 * `BcbPtaxClientTest` (`MockRestServiceServer`: a URI da Olinda com as datas, os valores exatos, o horário de Brasília convertido para UTC, inclusive no horário de verão de 2009, o período sem boletim e as respostas recusadas); `CambioServiceTest` (com relógio fixo: o dia de Brasília, segunda antes e depois das 13h, o boletim de hoje já gravado, a primeira carga em 18 blocos, a falha no meio da carga, a gravação sem repetir datas, a variação e o feriado); e `CambioV1HttpTest` (o JSON do `/api/v1/cambio/usd-brl`, a variação nula sem boletim anterior, o `503` sem boletim e o `401`);
+* `BinanceVelasClientTest` (o formato do `/klines` com `MockRestServiceServer`, o `startTime`, o `400` da Binance como ticker inválido, `418`, `429` e `502` como indisponibilidade com log, e respostas fora do formato ou negativas nunca virando zero), `VelasServiceTest` (o limite saindo do mesmo cache, o tempo de cache por intervalo com o relógio ajustável, a consulta anterior com a Binance fora do ar e o limite de 1 dia dela, o `503` sem consulta anterior, o ticker inválido guardado por 10 minutos, o USDT e o limite recusados sem chamada, e a coalescência de consultas simultâneas com threads reais) e `VelasECotacaoV1HttpTest` (velas e cotação avulsa em texto, os padrões de intervalo e limite, as recusas com `400` sem chamar a Binance, o USDT, o `503` e o `401`);
 * `CarteiraServicePnlRealizadoTest` (o realizado acumulado em vendas parciais, com taxas, depois de vender tudo e recomprar, sem resíduo da divisão, e no resumo, com os encerrados e sem cotação) e `AtivoV1HttpTest` (o detalhe do ativo com taxas, transações da mais nova para a mais antiga e ticker normalizado; ativo encerrado; sem cotação; `404` sem histórico ou com histórico só de outro usuário; `400` no ticker inválido; `401`; e o resumo v1 com `pnlRealizado`, `pnlTotal` e `encerrados`);
 * `CarteiraServiceTaxaTest` (a taxa no custo da compra, a venda que não mexe no custo restante, a venda total, a taxa igual e maior que o valor da venda, a taxa negativa e o PNL do resumo) e `TaxaTransacaoHttpTest` (o cadastro no v1 com taxa, corretora e a origem do servidor, as recusas com `400`, o `PUT` do v1 substituindo e o atual preservando, o cadastro atual ignorando a taxa, os totais, os aportes por moeda e a exportação);
 * `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.

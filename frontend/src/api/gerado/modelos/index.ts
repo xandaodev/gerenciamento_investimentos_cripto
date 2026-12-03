@@ -8,12 +8,15 @@
 
 export * from './cambioUsdBrl';
 export * from './contaCriada';
+export * from './cotacaoDoAtivo';
 export * from './credenciais';
 export * from './dadosDaNovaConta';
 export * from './dadosDaTransacao';
 export * from './detalheDoAtivo';
 export * from './erroCampo';
 export * from './listarTransacoesParams';
+export * from './obterVelasIntervalo';
+export * from './obterVelasParams';
 export * from './paginaDeTransacoes';
 export * from './posicaoDaCarteira';
 export * from './posicaoEncerrada';
@@ -24,3 +27,6 @@ export * from './tipoTransacao';
 export * from './totaisDaCarteira';
 export * from './transacaoDoUsuario';
 export * from './transacaoDoUsuarioOrigem';
+export * from './vela';
+export * from './velasDoAtivo';
+export * from './velasDoAtivoIntervalo';

@@ -49,6 +49,20 @@ public class BinanceCotacaoClient implements CotacaoClient {
         Duration readTimeout,
         Clock clock
     ) {
+        this.restClient = criarRestClient(restClientBuilder, baseUrl, connectTimeout, readTimeout);
+        this.clock = clock;
+    }
+
+    /**
+     * O cliente HTTP da Binance, com os timeouts de {@code cotacoes.http.*}. As cotações
+     * e as velas ({@link BinanceVelasClient}) usam a mesma configuração.
+     */
+    static RestClient criarRestClient(
+        RestClient.Builder restClientBuilder,
+        String baseUrl,
+        Duration connectTimeout,
+        Duration readTimeout
+    ) {
         HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(connectTimeout)
             .build();
@@ -58,11 +72,10 @@ public class BinanceCotacaoClient implements CotacaoClient {
 
         requestFactory.setReadTimeout(readTimeout);
 
-        this.restClient = restClientBuilder
+        return restClientBuilder
             .requestFactory(requestFactory)
             .baseUrl(baseUrl)
             .build();
-        this.clock = clock;
     }
 
     BinanceCotacaoClient(RestClient restClient, Clock clock) {
@@ -241,12 +254,17 @@ public class BinanceCotacaoClient implements CotacaoClient {
     }
 
     private String paraParBinance(String ticker) {
+        return paraPar(ticker);
+    }
+
+    /** O par do ticker contra o USDT, como a Binance o nomeia (BTC → BTCUSDT). */
+    static String paraPar(String ticker) {
         return ticker + MOEDA_COTACAO;
     }
 
     // o status vai para o log: sem ele, um bloqueio de região ou de limite de
     // requisições pareceria uma instabilidade qualquer do provedor
-    private static ServicoCotacaoIndisponivelException indisponivel(HttpStatusCode status) {
+    static ServicoCotacaoIndisponivelException indisponivel(HttpStatusCode status) {
         switch (status.value()) {
             case 451 -> LOGGER.error(
                 "A Binance recusou a consulta com HTTP 451: ela bloqueia a região deste servidor "
