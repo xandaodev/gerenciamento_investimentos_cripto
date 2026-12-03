@@ -372,8 +372,13 @@ restaurar() {
 # return, e não exit: o agendar também chama esta função para decidir se faz
 # um backup ao subir, e um exit encerraria o agendador
 saude() {
-    find "$PASTA" -maxdepth 1 -type f -name "${PREFIXO}-*${EXTENSAO}" \
-        -mmin -"$IDADE_MAXIMA_MINUTOS" | grep -q . \
+    local recentes
+    # numa variável, e não num pipe para o "grep -q": com pipefail, o grep sai na
+    # primeira linha, o find pode levar SIGPIPE, e um backup recente contaria como
+    # ausente. Se o find falhar, a saúde também falha, como antes
+    recentes=$(find "$PASTA" -maxdepth 1 -type f -name "${PREFIXO}-*${EXTENSAO}" \
+        -mmin -"$IDADE_MAXIMA_MINUTOS") || recentes=""
+    [[ -n "$recentes" ]] \
         || { echo "Nenhum backup nas últimas 26 horas."; return 1; }
 }
 
