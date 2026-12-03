@@ -167,7 +167,7 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
 
 - [x] **2.1 — `/api/v1`, OpenAPI e cliente TypeScript gerado** (`feat/api-v1`), com dinheiro como string: resumo, totais e transações (listagem paginada e com filtros), contrato versionado em `contratos/openapi-v1.json` e cliente Orval (TanStack Query e Zod) em `frontend/src/api/gerado/`, ambos conferidos pelo CI. Índice `(usuario_id, data, id)` na V6 (parte do #17)
 - [x] **2.2 — Sessão com refresh rotativo em cookie** (`feat/sessao-refresh`), com proteção CSRF. O `/auth/login` continua como está. `POST /api/v1/contas` e `/api/v1/sessao` (login, renovação e encerramento): token de acesso de 10 minutos e token de renovação opaco num cookie `__Secure-cv_refresh` (`HttpOnly`, `SameSite=Strict`, `Path=/api/v1/sessao`), guardado só como hash (V7), girado a cada uso, com detecção de reuso, validade de 7 dias e no máximo 30 por login; `Origin` e cabeçalho próprio contra CSRF; limite de renovações por IP; limpeza diária agendada; sessões na exportação e na exclusão da conta
-- [ ] **2.3 — Câmbio USD/BRL** (`feat/cambio`), atual e histórico
+- [x] **2.3 — Câmbio USD/BRL** (`feat/cambio`), atual e histórico: PTAX de fechamento do Banco Central (API Olinda) na tabela `cambio_ptax` (V8), com o histórico desde 2009, atualizada na subida e nos dias úteis das 13h às 19h de Brasília; `GET /api/v1/cambio/usd-brl` com venda, compra, variação e a data do boletim
 - [ ] **2.4 — Dados das telas**, em cinco PRs:
   - [ ] **2.4a — Taxa, corretora e origem** (`feat/transacao-taxa`): taxa (#26), corretora (texto opcional) e origem (`MANUAL`, `IMPORTACAO_CSV` ou `API`)
   - [ ] **2.4b — PNL realizado e detalhe do ativo** (`feat/pnl-realizado`), que fecha o #26

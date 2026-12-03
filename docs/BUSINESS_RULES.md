@@ -1157,7 +1157,26 @@ Alguns nomes de DTOs e textos utilizam `USD`, tratando USDT como aproximação d
 
 Não existe uma definição centralizada de moeda de referência.
 
-Também não existe conversão consistente de todos os valores para BRL.
+A conversão dos valores para BRL ainda não existe no backend: o frontend da etapa 2 converte os valores atuais com a PTAX abaixo, e a série em BRL do gráfico de patrimônio vem na etapa 2.4e.
+
+### Câmbio USD/BRL (PTAX)
+
+O câmbio do dólar em reais é a **PTAX de fechamento** do Banco Central, a taxa oficial publicada uma vez por dia útil, por volta das 13h de Brasília. Não é cotação em tempo real.
+
+* **Taxa exibida:** a de **venda**. A de compra também fica gravada, para o Imposto de Renda;
+* **Data sempre visível:** como a PTAX não é tempo real, a interface sempre mostra a data do boletim, como em `US$ 1 = R$ 5,40 +0,32% · PTAX de 02/12` (no celular, `USD R$ 5,40 · 02/12`), com uma dica explicando que é a taxa oficial de fechamento do Banco Central;
+* **Variação:** compara a venda com a do boletim anterior gravado, e não com o dia anterior do calendário (na segunda-feira, compara com a sexta):
+
+```text
+variação (%) = (venda − venda do boletim anterior) × 100 ÷ venda do boletim anterior
+```
+
+com 8 casas decimais e `HALF_UP`. Sem boletim anterior, a variação é nula;
+* **PTAX de uma data qualquer:** a do boletim daquela data ou, se não houver (fim de semana, feriado, ou o dia de hoje antes da publicação), a do último dia anterior com boletim. Não há calendário de feriados: um dia sem boletim só não existe na tabela. Antes do primeiro boletim gravado, não há PTAX;
+* **O dia do boletim** é o de Brasília. Às 22h de Brasília, que já é o dia seguinte em UTC, "hoje" ainda é o dia de Brasília;
+* **Valores exatos:** compra e venda são gravadas como vêm do Banco Central (até 5 casas na API Olinda), sem arredondar e sem passar por `double`;
+* **Falha da fonte:** nada é apagado, e a API segue com o último boletim gravado. Sem nenhum boletim gravado ainda (a primeira carga, desde 2009, roda em segundo plano na primeira subida), a consulta responde `503`. Nunca se usa uma taxa zero ou inventada no lugar da que falta;
+* **Histórico:** fica gravado desde 2009 (antes da primeira data de transação aceita, 2009-01-03), para a série em BRL e o IR.
 
 ---
 
@@ -1210,7 +1229,7 @@ A aplicação ainda não possui regras completas para:
 * rendimentos;
 * airdrops;
 * compras em reais;
-* conversão cambial histórica;
+* conversão cambial histórica dos valores (a PTAX histórica já fica gravada, seção 26; a conversão entra na série em BRL da etapa 2.4e e no IR);
 * múltiplas carteiras para um mesmo usuário.
 
 Esses recursos deverão ser definidos antes de serem implementados.

@@ -99,6 +99,7 @@ O frontend novo usa o `/api/v1`, ao lado das rotas acima, que não mudam. Os cá
 | `POST` | `/api/v1/sessao` | Login do frontend: token de acesso de 10 minutos no corpo e o de renovação no cookie |
 | `POST` | `/api/v1/sessao/renovacao` | Troca o cookie por um novo e devolve um token de acesso novo |
 | `POST` | `/api/v1/sessao/encerramento` | Logout deste dispositivo: encerra a sessão e apaga o cookie |
+| `GET` | `/api/v1/cambio/usd-brl` | Dólar pela PTAX de fechamento do Banco Central (venda, compra, variação e a data do boletim). Não é tempo real |
 
 A renovação e o encerramento exigem o cabeçalho `Origin` do app e `X-CriptoVision-Sessao: 1` (proteção contra CSRF). O cookie `__Secure-cv_refresh` é `HttpOnly`, `Secure`, `SameSite=Strict` e só vai para `/api/v1/sessao`. As regras estão em [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) ("Sessão do frontend").
 
@@ -146,6 +147,8 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
 | `BINANCE_API_BASE_URL` | Não | URL da API de mercado da Binance |
 | `COTACOES_CONNECT_TIMEOUT`, `COTACOES_READ_TIMEOUT`, `COTACOES_CACHE_TTL`, `COTACOES_CACHE_MAX_STALE` | Não | Timeouts e cache das cotações |
 | `COTACOES_INDIVIDUAL_PARALELISMO`, `COTACOES_INDIVIDUAL_TEMPO_MAXIMO`, `COTACOES_CIRCUIT_BREAKER_ESPERA`, `COTACOES_CIRCUIT_BREAKER_CHAMADA_LENTA` | Não | Consulta individual (padrão: 4 por vez, 5s no total) e circuit breaker da Binance (padrão: 30s aberto, chamada lenta acima de 3s) |
+| `CAMBIO_BCB_BASE_URL`, `CAMBIO_CONNECT_TIMEOUT`, `CAMBIO_READ_TIMEOUT` | Não | API Olinda do Banco Central, de onde vem a PTAX, e os timeouts da consulta (padrão: 5s e 30s) |
+| `CAMBIO_ATUALIZAR_NA_SUBIDA` | Não | `false` não atualiza a PTAX na subida da API; o agendamento dos dias úteis continua (padrão: `true`). Na primeira subida, a API carrega o histórico desde 2009 em segundo plano |
 | `MANAGEMENT_SERVER_PORT` / `MANAGEMENT_SERVER_ADDRESS` | Não | Porta e endereço do Actuator (padrão: `8081` em `127.0.0.1`). Use `0.0.0.0` só para um Prometheus coletar as métricas de outro container |
 | `JPA_SHOW_SQL` | Não | `true` manda o SQL do Hibernate para o log. Útil no ambiente local, nunca em produção (padrão: `false`) |
 | `API_LIMITE_MEMORIA` | Não | Limite de memória do container da API no Compose (padrão: `1g`). O heap da JVM fica em 75% dele |

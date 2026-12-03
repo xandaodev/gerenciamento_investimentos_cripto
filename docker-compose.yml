@@ -100,6 +100,11 @@ services:
       COTACOES_READ_TIMEOUT: ${COTACOES_READ_TIMEOUT:-5s}
       COTACOES_CACHE_TTL: ${COTACOES_CACHE_TTL:-60s}
       COTACOES_CACHE_MAX_STALE: ${COTACOES_CACHE_MAX_STALE:-15m}
+      # PTAX do Banco Central (câmbio USD/BRL), atualizada na subida e nos dias úteis
+      CAMBIO_BCB_BASE_URL: ${CAMBIO_BCB_BASE_URL:-https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata}
+      CAMBIO_CONNECT_TIMEOUT: ${CAMBIO_CONNECT_TIMEOUT:-5s}
+      CAMBIO_READ_TIMEOUT: ${CAMBIO_READ_TIMEOUT:-30s}
+      CAMBIO_ATUALIZAR_NA_SUBIDA: ${CAMBIO_ATUALIZAR_NA_SUBIDA:-true}
 
   frontend:
     # imagem multi-stage (frontend/Dockerfile): o Node gera o build do Vite, e um
