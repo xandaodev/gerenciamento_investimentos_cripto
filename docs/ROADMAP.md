@@ -172,7 +172,7 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
   - [x] **2.4a — Taxa, corretora e origem** (`feat/transacao-taxa`): taxa (#26) em USDT, no custo da compra e no valor recebido da venda, corretora (texto opcional) e origem (`MANUAL`, `IMPORTACAO_CSV` ou `API`, definida pelo servidor), na V9. Só o `/api/v1` recebe a taxa e a corretora; o `PUT /transacoes/{id}` atual as preserva
   - [x] **2.4b — PNL realizado e detalhe do ativo** (`feat/pnl-realizado`), que fecha o #26: a `Moeda` acumula o lucro realizado, o total comprado, o número de transações e a primeira compra; o resumo v1 ganha `pnlRealizado`, `pnlTotal` e `encerrados`; `GET /api/v1/ativos/{ticker}`
   - [x] **2.4c — Velas e cotação avulsa** (`feat/velas`): `GET /api/v1/ativos/{ticker}/velas` (klines da Binance, com coalescência, o mesmo circuit breaker e cache por ticker e intervalo) e `GET /api/v1/cotacoes/{ticker}`
-  - [ ] **2.4d — Preços diários** (`feat/precos-diarios`)
+  - [x] **2.4d — Preços diários** (`feat/precos-diarios`): tabela `precos_diarios` (V10), carga das velas diárias da Binance desde a primeira transação de cada ticker, em blocos de 1.000 dias, idempotente, na subida e às 00h10 UTC
   - [ ] **2.4e — Snapshots de patrimônio e série do gráfico** (`feat/snapshots`): um cache, recalculado a partir da data alterada
 - [ ] **2.5 — Base do frontend** (`feat/front-base`): stack, tokens, layout e CI
 - [ ] **2.6 — Login e cadastro** (`feat/front-login`)

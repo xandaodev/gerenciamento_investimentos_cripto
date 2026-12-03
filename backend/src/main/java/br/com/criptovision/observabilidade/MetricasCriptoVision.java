@@ -37,6 +37,7 @@ public class MetricasCriptoVision {
      * Falhas seguidas num dia útil depois das 13h deixam o câmbio com o boletim anterior.
      */
     public static final String ATUALIZACAO_DO_CAMBIO = "criptovision.cambio.atualizacao";
+    public static final String ATUALIZACAO_DOS_PRECOS_DIARIOS = "criptovision.precos.atualizacao";
 
     public static final String RESULTADO_SUCESSO = "sucesso";
     public static final String RESULTADO_FALHA = "falha";
@@ -71,6 +72,10 @@ public class MetricasCriptoVision {
     /** @param resultado {@link #RESULTADO_SUCESSO} ou {@link #RESULTADO_FALHA} */
     public void atualizacaoDoCambio(String resultado) {
         contador(ATUALIZACAO_DO_CAMBIO, "resultado", resultado).increment();
+    }
+
+    public void atualizacaoDosPrecosDiarios(String resultado) {
+        contador(ATUALIZACAO_DOS_PRECOS_DIARIOS, "resultado", resultado).increment();
     }
 
     private Counter contador(String nome, String tag, String valor) {
