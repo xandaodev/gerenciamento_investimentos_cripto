@@ -15,16 +15,19 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 /**
  * Emite e valida os tokens JWT (HMAC-SHA256).
  *
  * <p>Cada token tem emissor, audiência, o login como {@code subject}, o ID da conta,
- * a versão dos tokens do usuário e expira em 2 horas. O ID e a versão são comparados
- * com os do banco a cada requisição ({@code SecurityFilter}): logout e troca de senha
- * incrementam a versão e revogam todos os tokens anteriores, e o ID impede que o
- * token de uma conta excluída abra uma conta nova com o mesmo login.
+ * a versão dos tokens do usuário e a expiração: 2 horas no {@code /auth/login} e a
+ * validade da sessão do frontend ({@code sessao.validade-acesso}, 10 minutos) no
+ * {@code /api/v1/sessao}. O ID e a versão são comparados com os do banco a cada
+ * requisição ({@code SecurityFilter}): logout e troca de senha incrementam a versão e
+ * revogam todos os tokens anteriores, e o ID impede que o token de uma conta excluída
+ * abra uma conta nova com o mesmo login.
  */
 @Service
 public class TokenService {
@@ -61,7 +64,16 @@ public class TokenService {
             .build(clock);
     }
 
+    /** Token do {@code /auth/login} e da troca de senha, válido por {@link #VALIDADE}. */
     public String gerarToken(Usuario usuario) {
+        return emitir(usuario, VALIDADE).token();
+    }
+
+    /**
+     * Token com a validade pedida. As mesmas claims do {@link #gerarToken}, então o
+     * {@code SecurityFilter} o aceita em qualquer rota.
+     */
+    public TokenEmitido emitir(Usuario usuario, Duration validade) {
         if (usuario.getId() == null) {
             throw new IllegalStateException(
                 "Só um usuário já gravado pode receber um token."
@@ -69,17 +81,21 @@ public class TokenService {
         }
 
         Instant agora = clock.instant();
+        // o JWT guarda os instantes em segundos: a expiração informada é a do token
+        Instant expiraEm = agora.plus(validade).truncatedTo(ChronoUnit.SECONDS);
 
         try {
-            return JWT.create()
+            String token = JWT.create()
                 .withIssuer(EMISSOR)
                 .withAudience(AUDIENCIA)
                 .withSubject(usuario.getLogin())
                 .withClaim(CLAIM_CONTA, usuario.getId())
                 .withClaim(CLAIM_VERSAO, usuario.getVersaoToken())
                 .withIssuedAt(agora)
-                .withExpiresAt(agora.plus(VALIDADE))
+                .withExpiresAt(expiraEm)
                 .sign(algoritmo);
+
+            return new TokenEmitido(token, expiraEm);
         } catch (JWTCreationException ex) {
             throw new IllegalStateException("Erro ao gerar o token JWT.", ex);
         }
@@ -127,5 +143,9 @@ public class TokenService {
 
     /** Login, ID da conta e versão de um token com assinatura e prazo válidos. */
     public record TokenValido(String login, long conta, long versao) {
+    }
+
+    /** Um token emitido e o instante em que ele expira. */
+    public record TokenEmitido(String token, Instant expiraEm) {
     }
 }

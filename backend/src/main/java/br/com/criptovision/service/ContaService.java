@@ -3,10 +3,12 @@ package br.com.criptovision.service;
 import br.com.criptovision.dto.DadosExclusaoConta;
 import br.com.criptovision.dto.ExportacaoDadosDTO;
 import br.com.criptovision.dto.ExportacaoDadosDTO.ContaExportada;
+import br.com.criptovision.dto.ExportacaoDadosDTO.SessaoExportada;
 import br.com.criptovision.dto.ExportacaoDadosDTO.TransacaoExportada;
 import br.com.criptovision.exception.ContaInexistenteException;
 import br.com.criptovision.exception.SenhaDeConfirmacaoIncorretaException;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.repository.SessaoRefreshRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
 import org.slf4j.Logger;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
@@ -32,17 +35,20 @@ public class ContaService {
 
     private final UsuarioRepository usuarioRepository;
     private final TransacaoRepository transacaoRepository;
+    private final SessaoRefreshRepository sessaoRefreshRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
     public ContaService(
         UsuarioRepository usuarioRepository,
         TransacaoRepository transacaoRepository,
+        SessaoRefreshRepository sessaoRefreshRepository,
         PasswordEncoder passwordEncoder,
         Clock clock
     ) {
         this.usuarioRepository = usuarioRepository;
         this.transacaoRepository = transacaoRepository;
+        this.sessaoRefreshRepository = sessaoRefreshRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
@@ -59,17 +65,34 @@ public class ContaService {
                 transacao.getQuantidade(),
                 transacao.getPrecoUnitario(),
                 // as datas são gravadas em UTC: no arquivo, com o fuso explícito
-                transacao.getData() == null
-                    ? null
-                    : transacao.getData().atOffset(ZoneOffset.UTC)
+                emUtc(transacao.getData())
+            ))
+            .toList();
+
+        // sem o hash do token: ele não diz nada ao titular e serviria a um ataque
+        var sessoes = sessaoRefreshRepository
+            .findAllByUsuarioOrderByCriadaEmAscIdAsc(usuario)
+            .stream()
+            .map(sessao -> new SessaoExportada(
+                sessao.getFamilia(),
+                emUtc(sessao.getCriadaEm()),
+                emUtc(sessao.getExpiraEm()),
+                emUtc(sessao.getFamiliaExpiraEm()),
+                emUtc(sessao.getUsadaEm()),
+                emUtc(sessao.getRevogadaEm())
             ))
             .toList();
 
         return new ExportacaoDadosDTO(
             OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC),
             new ContaExportada(usuario.getLogin()),
-            transacoes
+            transacoes,
+            sessoes
         );
+    }
+
+    private static OffsetDateTime emUtc(LocalDateTime data) {
+        return data == null ? null : data.atOffset(ZoneOffset.UTC);
     }
 
     /**
@@ -89,9 +112,10 @@ public class ContaService {
             throw new SenhaDeConfirmacaoIncorretaException();
         }
 
-        // as transações saem antes do usuário. A FK também tem ON DELETE CASCADE
-        // (migration V5), mas a exclusão não depende disso
+        // as transações e as sessões saem antes do usuário. As FKs também têm ON
+        // DELETE CASCADE (migrations V5 e V7), mas a exclusão não depende disso
         int transacoes = transacaoRepository.excluirTodasDoUsuario(atual);
+        sessaoRefreshRepository.excluirTodasDoUsuario(atual);
         usuarioRepository.delete(atual);
 
         // só o ID: o login é um dado pessoal, e a conta não existe mais

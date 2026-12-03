@@ -51,7 +51,8 @@ import java.util.List;
 )
 @SecurityScheme(
     name = OpenApiConfiguration.BEARER_AUTH,
-    description = "Informe o token JWT retornado por POST /auth/login.",
+    description = "Informe o token JWT retornado por POST /auth/login ou o tokenAcesso "
+        + "de POST /api/v1/sessao.",
     type = SecuritySchemeType.HTTP,
     scheme = "bearer",
     bearerFormat = "JWT"

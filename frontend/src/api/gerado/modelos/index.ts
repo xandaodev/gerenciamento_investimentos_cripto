@@ -6,6 +6,9 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './contaCriada';
+export * from './credenciais';
+export * from './dadosDaNovaConta';
 export * from './dadosDaTransacao';
 export * from './erroCampo';
 export * from './listarTransacoesParams';
@@ -13,6 +16,7 @@ export * from './paginaDeTransacoes';
 export * from './posicaoDaCarteira';
 export * from './problemaApi';
 export * from './resumoDaCarteira';
+export * from './sessaoAberta';
 export * from './tipoTransacao';
 export * from './totaisDaCarteira';
 export * from './transacaoDoUsuario';

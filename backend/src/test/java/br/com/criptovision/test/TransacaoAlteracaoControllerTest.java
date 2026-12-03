@@ -5,6 +5,7 @@ import br.com.criptovision.dto.TransacaoRequestDTO;
 import br.com.criptovision.exception.AlteracaoHistoricoInvalidaException;
 import br.com.criptovision.exception.GlobalExceptionHandler;
 import br.com.criptovision.observabilidade.MetricasCriptoVision;
+import br.com.criptovision.security.CookieDeSessao;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import br.com.criptovision.exception.TransacaoNaoEncontradaException;
 import br.com.criptovision.model.TipoTransacao;
@@ -81,7 +82,8 @@ public class TransacaoAlteracaoControllerTest {
             .standaloneSetup(controller)
             .setControllerAdvice(
                 new GlobalExceptionHandler(
-                    new MetricasCriptoVision(new SimpleMeterRegistry())
+                    new MetricasCriptoVision(new SimpleMeterRegistry()),
+                    org.mockito.Mockito.mock(CookieDeSessao.class)
                 )
             )
             .setValidator(validator).setCustomArgumentResolvers(

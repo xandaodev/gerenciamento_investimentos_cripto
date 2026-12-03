@@ -3,6 +3,7 @@ package br.com.criptovision.exception;
 import br.com.criptovision.dto.ErroCampoDTO;
 import br.com.criptovision.observabilidade.IdentificadorRequisicaoFilter;
 import br.com.criptovision.observabilidade.MetricasCriptoVision;
+import br.com.criptovision.security.CookieDeSessao;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,9 +38,14 @@ public class GlobalExceptionHandler {
         LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final MetricasCriptoVision metricas;
+    private final CookieDeSessao cookieDeSessao;
 
-    public GlobalExceptionHandler(MetricasCriptoVision metricas) {
+    public GlobalExceptionHandler(
+        MetricasCriptoVision metricas,
+        CookieDeSessao cookieDeSessao
+    ) {
         this.metricas = metricas;
+        this.cookieDeSessao = cookieDeSessao;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -391,6 +397,45 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
             .status(HttpStatus.UNAUTHORIZED)
+            .body(problema);
+    }
+
+    // a renovação sem sessão válida apaga o cookie: o frontend volta ao login e não
+    // fica reenviando um token morto
+    @ExceptionHandler(SessaoInvalidaException.class)
+    public ResponseEntity<ProblemDetail> tratarSessaoInvalida(
+        SessaoInvalidaException ex,
+        HttpServletRequest request
+    ) {
+        ProblemDetail problema = criarProblema(
+            HttpStatus.UNAUTHORIZED,
+            "Sessão inválida",
+            ex.getMessage(),
+            request
+        );
+
+        return ResponseEntity
+            .status(HttpStatus.UNAUTHORIZED)
+            .header(HttpHeaders.SET_COOKIE, cookieDeSessao.apagar().toString())
+            .body(problema);
+    }
+
+    // sem o Origin do app ou sem o cabeçalho próprio: possível CSRF. O cookie fica,
+    // porque quem dispara a requisição pode ser outro site
+    @ExceptionHandler(RequisicaoDeSessaoRecusadaException.class)
+    public ResponseEntity<ProblemDetail> tratarRequisicaoDeSessaoRecusada(
+        RequisicaoDeSessaoRecusadaException ex,
+        HttpServletRequest request
+    ) {
+        ProblemDetail problema = criarProblema(
+            HttpStatus.FORBIDDEN,
+            "Requisição recusada",
+            ex.getMessage(),
+            request
+        );
+
+        return ResponseEntity
+            .status(HttpStatus.FORBIDDEN)
             .body(problema);
     }
 

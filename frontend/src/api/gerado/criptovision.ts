@@ -25,11 +25,15 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ContaCriada,
+  Credenciais,
+  DadosDaNovaConta,
   DadosDaTransacao,
   ListarTransacoesParams,
   PaginaDeTransacoes,
   ProblemaApi,
   ResumoDaCarteira,
+  SessaoAberta,
   TotaisDaCarteira,
   TransacaoDoUsuario
 } from './modelos';
@@ -304,6 +308,310 @@ export function useObterTotais<TData = Awaited<ReturnType<typeof obterTotais>>, 
 
 
 
+
+export const getCadastrarContaUrl = () => {
+
+
+
+
+  return `/api/v1/contas`
+}
+
+/**
+ * Cria uma conta com login único e a senha guardada só como hash. Não abre a sessão.
+ * @summary Cadastrar conta
+ */
+export const cadastrarConta = async (dadosDaNovaConta: DadosDaNovaConta, options?: Parameters<typeof clienteHttp>[1]): Promise<ContaCriada> => {
+
+  return clienteHttp<ContaCriada>(getCadastrarContaUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(dadosDaNovaConta)
+  }
+);}
+
+
+
+
+
+export const getCadastrarContaMutationKey = () => ['cadastrarConta'] as const;
+
+export const getCadastrarContaMutationOptions = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cadastrarConta>>, TError,CadastrarContaMutationVariables, TContext>, request?: SecondParameter<typeof clienteHttp>}
+): UseMutationOptions<Awaited<ReturnType<typeof cadastrarConta>>, TError,CadastrarContaMutationVariables, TContext> => {
+
+const mutationKey = getCadastrarContaMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cadastrarConta>>, CadastrarContaMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  cadastrarConta(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CadastrarContaMutationResult = NonNullable<Awaited<ReturnType<typeof cadastrarConta>>>
+    export type CadastrarContaMutationBody = DadosDaNovaConta
+    export type CadastrarContaMutationError = ErrorType<ProblemaApi>
+    export type CadastrarContaMutationVariables = {data: DadosDaNovaConta}
+
+    /**
+ * Cria uma conta com login único e a senha guardada só como hash. Não abre a sessão.
+ * @summary Cadastrar conta
+ */
+export const useCadastrarConta = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cadastrarConta>>, TError,CadastrarContaMutationVariables, TContext>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof cadastrarConta>>,
+        TError,
+        CadastrarContaMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCadastrarContaMutationOptions(options), queryClient);
+    }
+
+export const getAbrirSessaoUrl = () => {
+
+
+
+
+  return `/api/v1/sessao`
+}
+
+/**
+ * Confere login e senha, com os mesmos limites de tentativas do POST /auth/login, e devolve o token de acesso no corpo. O token de renovação vai no cookie da sessão (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/sessao). Se o cabeçalho Origin vier, ele precisa ser o do app.
+ * @summary Abrir a sessão (login)
+ */
+export const abrirSessao = async (credenciais: Credenciais, options?: Parameters<typeof clienteHttp>[1]): Promise<SessaoAberta> => {
+
+  return clienteHttp<SessaoAberta>(getAbrirSessaoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(credenciais)
+  }
+);}
+
+
+
+
+
+export const getAbrirSessaoMutationKey = () => ['abrirSessao'] as const;
+
+export const getAbrirSessaoMutationOptions = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abrirSessao>>, TError,AbrirSessaoMutationVariables, TContext>, request?: SecondParameter<typeof clienteHttp>}
+): UseMutationOptions<Awaited<ReturnType<typeof abrirSessao>>, TError,AbrirSessaoMutationVariables, TContext> => {
+
+const mutationKey = getAbrirSessaoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof abrirSessao>>, AbrirSessaoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  abrirSessao(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AbrirSessaoMutationResult = NonNullable<Awaited<ReturnType<typeof abrirSessao>>>
+    export type AbrirSessaoMutationBody = Credenciais
+    export type AbrirSessaoMutationError = ErrorType<ProblemaApi>
+    export type AbrirSessaoMutationVariables = {data: Credenciais}
+
+    /**
+ * Confere login e senha, com os mesmos limites de tentativas do POST /auth/login, e devolve o token de acesso no corpo. O token de renovação vai no cookie da sessão (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/sessao). Se o cabeçalho Origin vier, ele precisa ser o do app.
+ * @summary Abrir a sessão (login)
+ */
+export const useAbrirSessao = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof abrirSessao>>, TError,AbrirSessaoMutationVariables, TContext>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof abrirSessao>>,
+        TError,
+        AbrirSessaoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAbrirSessaoMutationOptions(options), queryClient);
+    }
+
+export const getEncerrarSessaoUrl = () => {
+
+
+
+
+  return `/api/v1/sessao/encerramento`
+}
+
+/**
+ * Revoga a sessão do cookie e apaga o cookie. As sessões de outros dispositivos continuam; para encerrar todas, use POST /auth/logout. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1.
+ * @summary Encerrar a sessão (logout deste dispositivo)
+ */
+export const encerrarSessao = async ( options?: Parameters<typeof clienteHttp>[1]): Promise<void> => {
+
+  return clienteHttp<void>(getEncerrarSessaoUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEncerrarSessaoMutationKey = () => ['encerrarSessao'] as const;
+
+export const getEncerrarSessaoMutationOptions = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof encerrarSessao>>, TError,void, TContext>, request?: SecondParameter<typeof clienteHttp>}
+): UseMutationOptions<Awaited<ReturnType<typeof encerrarSessao>>, TError,void, TContext> => {
+
+const mutationKey = getEncerrarSessaoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof encerrarSessao>>, void> = () => {
+
+
+          return  encerrarSessao(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EncerrarSessaoMutationResult = NonNullable<Awaited<ReturnType<typeof encerrarSessao>>>
+
+    export type EncerrarSessaoMutationError = ErrorType<ProblemaApi>
+
+
+    /**
+ * Revoga a sessão do cookie e apaga o cookie. As sessões de outros dispositivos continuam; para encerrar todas, use POST /auth/logout. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1.
+ * @summary Encerrar a sessão (logout deste dispositivo)
+ */
+export const useEncerrarSessao = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof encerrarSessao>>, TError,void, TContext>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof encerrarSessao>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getEncerrarSessaoMutationOptions(options), queryClient);
+    }
+
+export const getRenovarSessaoUrl = () => {
+
+
+
+
+  return `/api/v1/sessao/renovacao`
+}
+
+/**
+ * Lê o cookie da sessão, troca o token de renovação por um novo (o anterior deixa de valer) e devolve um token de acesso novo. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1. Um token já usado encerra a sessão em todos os tokens dela, porque indica um cookie copiado: duas renovações simultâneas do mesmo cookie também contam.
+ * @summary Renovar a sessão
+ */
+export const renovarSessao = async ( options?: Parameters<typeof clienteHttp>[1]): Promise<SessaoAberta> => {
+
+  return clienteHttp<SessaoAberta>(getRenovarSessaoUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRenovarSessaoMutationKey = () => ['renovarSessao'] as const;
+
+export const getRenovarSessaoMutationOptions = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renovarSessao>>, TError,void, TContext>, request?: SecondParameter<typeof clienteHttp>}
+): UseMutationOptions<Awaited<ReturnType<typeof renovarSessao>>, TError,void, TContext> => {
+
+const mutationKey = getRenovarSessaoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renovarSessao>>, void> = () => {
+
+
+          return  renovarSessao(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenovarSessaoMutationResult = NonNullable<Awaited<ReturnType<typeof renovarSessao>>>
+
+    export type RenovarSessaoMutationError = ErrorType<ProblemaApi>
+
+
+    /**
+ * Lê o cookie da sessão, troca o token de renovação por um novo (o anterior deixa de valer) e devolve um token de acesso novo. Exige o cabeçalho Origin do app e o cabeçalho X-CriptoVision-Sessao: 1. Um token já usado encerra a sessão em todos os tokens dela, porque indica um cookie copiado: duas renovações simultâneas do mesmo cookie também contam.
+ * @summary Renovar a sessão
+ */
+export const useRenovarSessao = <TError = ErrorType<ProblemaApi>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renovarSessao>>, TError,void, TContext>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof renovarSessao>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRenovarSessaoMutationOptions(options), queryClient);
+    }
 
 export const getListarTransacoesUrl = (params?: ListarTransacoesParams,) => {
   const normalizedParams = new URLSearchParams();

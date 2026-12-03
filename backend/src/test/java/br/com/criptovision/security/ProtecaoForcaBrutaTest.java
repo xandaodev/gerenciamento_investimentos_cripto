@@ -65,7 +65,9 @@ class ProtecaoForcaBrutaTest {
                 "seguranca.tentativas.falhas-por-login.maximo=5",
                 "seguranca.tentativas.falhas-por-login.janela=15m",
                 "seguranca.tentativas.cadastro-por-ip.maximo=10",
-                "seguranca.tentativas.cadastro-por-ip.janela=1h"
+                "seguranca.tentativas.cadastro-por-ip.janela=1h",
+                "seguranca.tentativas.renovacao-por-ip.maximo=60",
+                "seguranca.tentativas.renovacao-por-ip.janela=1m"
             )
             .run(ctx -> assertThat(ctx)
                 .hasFailed()
@@ -84,6 +86,26 @@ class ProtecaoForcaBrutaTest {
                 .getFailure()
                 .rootCause()
                 .hasMessageContaining("seguranca.tentativas.login-por-ip")
+            );
+    }
+
+    @Test
+    void deveImpedirASubidaSemOLimiteDeRenovacoes() {
+        new ApplicationContextRunner()
+            .withUserConfiguration(HabilitarTentativasProperties.class)
+            .withPropertyValues(
+                "seguranca.tentativas.login-por-ip.maximo=20",
+                "seguranca.tentativas.login-por-ip.janela=1m",
+                "seguranca.tentativas.falhas-por-login.maximo=5",
+                "seguranca.tentativas.falhas-por-login.janela=15m",
+                "seguranca.tentativas.cadastro-por-ip.maximo=10",
+                "seguranca.tentativas.cadastro-por-ip.janela=1h"
+            )
+            .run(ctx -> assertThat(ctx)
+                .hasFailed()
+                .getFailure()
+                .rootCause()
+                .hasMessageContaining("seguranca.tentativas.renovacao-por-ip")
             );
     }
 

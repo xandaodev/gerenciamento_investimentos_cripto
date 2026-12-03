@@ -10,7 +10,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Limita tentativas em {@code /auth/login} e {@code /auth/register}:
+ * Limita tentativas no login ({@code /auth/login} e {@code /api/v1/sessao}), no cadastro
+ * ({@code /auth/register} e {@code /api/v1/contas}) e na renovação da sessão
+ * ({@code /api/v1/sessao/renovacao}):
  *
  * <ul>
  *   <li>por IP, todas as tentativas de login e de cadastro (freia quem testa
@@ -18,8 +20,12 @@ import java.util.Optional;
  *   <li>por login, só as falhas: depois de N senhas erradas, a conta fica
  *       bloqueada até a janela fechar, mesmo com a senha certa (freia quem testa
  *       muitas senhas numa conta, mesmo distribuindo o ataque entre IPs).
- *       Um login com sucesso zera a contagem.</li>
+ *       Um login com sucesso zera a contagem;</li>
+ *   <li>por IP, as renovações da sessão (cada uma consulta e grava no banco).</li>
  * </ul>
+ *
+ * <p>As duas rotas de login e as duas de cadastro usam os mesmos contadores: trocar de
+ * rota não dá a ninguém um limite novo.
  *
  * <p>Os contadores são locais à instância. Atrás de um proxy reverso, o IP só é
  * o do cliente se os cabeçalhos de encaminhamento estiverem configurados
@@ -35,6 +41,7 @@ public class ProtecaoForcaBruta {
     private final LimiteDeTentativas loginPorIp;
     private final LimiteDeTentativas falhasPorLogin;
     private final LimiteDeTentativas cadastroPorIp;
+    private final LimiteDeTentativas renovacaoPorIp;
     private final MetricasCriptoVision metricas;
 
     public ProtecaoForcaBruta(
@@ -45,6 +52,7 @@ public class ProtecaoForcaBruta {
         this.loginPorIp = criar("login por IP", propriedades.loginPorIp(), clock);
         this.falhasPorLogin = criar("falhas por login", propriedades.falhasPorLogin(), clock);
         this.cadastroPorIp = criar("cadastro por IP", propriedades.cadastroPorIp(), clock);
+        this.renovacaoPorIp = criar("renovação de sessão por IP", propriedades.renovacaoPorIp(), clock);
         this.metricas = metricas;
     }
 
@@ -65,6 +73,11 @@ public class ProtecaoForcaBruta {
     /** Chamado antes de cadastrar. Lança {@link TentativasExcedidasException} se bloqueado. */
     public void verificarCadastro(String ip) {
         recusarSeBloqueado(cadastroPorIp.tentar(ip), "cadastro-por-ip");
+    }
+
+    /** Chamado antes de renovar a sessão. Lança {@link TentativasExcedidasException} se bloqueado. */
+    public void verificarRenovacao(String ip) {
+        recusarSeBloqueado(renovacaoPorIp.tentar(ip), "renovacao-por-ip");
     }
 
     // "Alexandre" e " alexandre " são a mesma conta (o cadastro normaliza o login)

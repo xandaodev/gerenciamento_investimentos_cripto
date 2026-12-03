@@ -25,6 +25,13 @@ public class MetricasCriptoVision {
     /** Falhas da Binance, pelo que a API fez: usou uma cotação anterior ou ficou sem cotação. */
     public static final String PROVEDOR_DE_COTACOES_INDISPONIVEL = "criptovision.cotacoes.provedor.indisponivel";
 
+    /**
+     * Tokens de renovação já usados ou revogados apresentados de novo. Cada um revoga
+     * uma família de sessões e pode indicar um cookie roubado. Sem tag: o usuário está
+     * no log, nunca na métrica.
+     */
+    public static final String REUSO_DE_SESSAO = "criptovision.sessoes.reuso";
+
     private final MeterRegistry registro;
 
     public MetricasCriptoVision(MeterRegistry registro) {
@@ -35,7 +42,7 @@ public class MetricasCriptoVision {
         contador(ERROS_INTERNOS, "excecao", erro.getClass().getSimpleName()).increment();
     }
 
-    /** @param limite "login-por-ip", "falhas-por-login" ou "cadastro-por-ip" */
+    /** @param limite "login-por-ip", "falhas-por-login", "cadastro-por-ip" ou "renovacao-por-ip" */
     public void tentativaBloqueada(String limite) {
         contador(TENTATIVAS_BLOQUEADAS, "limite", limite).increment();
     }
@@ -46,6 +53,10 @@ public class MetricasCriptoVision {
 
     public void semCotacao() {
         contador(PROVEDOR_DE_COTACOES_INDISPONIVEL, "resultado", "sem_cotacao").increment();
+    }
+
+    public void reusoDeSessao() {
+        Counter.builder(REUSO_DE_SESSAO).register(registro).increment();
     }
 
     private Counter contador(String nome, String tag, String valor) {

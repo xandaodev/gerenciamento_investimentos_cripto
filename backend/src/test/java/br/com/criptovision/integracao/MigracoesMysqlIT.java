@@ -2,7 +2,9 @@ package br.com.criptovision.integracao;
 
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
+import br.com.criptovision.model.SessaoRefresh;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.repository.SessaoRefreshRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
 import org.flywaydb.core.Flyway;
@@ -12,14 +14,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Sobe a aplicação contra um MySQL 8 real, com o schema criado pelas migrations
@@ -45,8 +51,12 @@ class MigracoesMysqlIT {
     @Autowired
     private TransacaoRepository transacaoRepository;
 
+    @Autowired
+    private SessaoRefreshRepository sessaoRefreshRepository;
+
     @BeforeEach
     void limparBanco() {
+        sessaoRefreshRepository.deleteAll();
         transacaoRepository.deleteAll();
         usuarioRepository.deleteAll();
     }
@@ -164,6 +174,88 @@ class MigracoesMysqlIT {
 
         assertThat(jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM transacoes WHERE usuario_id = ?",
+            Long.class,
+            usuario.getId()
+        )).isZero();
+    }
+
+    @Test
+    void sessoesDevemGuardarHashEFamiliaEmAsciiBinarioEDatasEmMicrossegundos() {
+        // o ddl-auto=validate não confere collation nem precisão: a garantia da V7 é aqui.
+        // ascii_bin compara byte a byte: um hash nunca casa com outro por maiúsculas
+        List<Map<String, Object>> colunas = jdbcTemplate.queryForList("""
+            SELECT COLUMN_NAME AS coluna,
+                   COLLATION_NAME AS collation,
+                   DATETIME_PRECISION AS precisao,
+                   IS_NULLABLE AS nulavel
+            FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'sessoes_refresh'
+            """);
+
+        assertThat(colunas).extracting(coluna -> coluna.get("coluna")).containsExactlyInAnyOrder(
+            "id", "usuario_id", "familia", "hash_token", "versao_token", "criada_em",
+            "expira_em", "familia_expira_em", "usada_em", "revogada_em"
+        );
+        assertThat(colunas).allSatisfy(coluna -> {
+            String nome = (String) coluna.get("coluna");
+
+            if (nome.equals("familia") || nome.equals("hash_token")) {
+                assertThat(coluna.get("collation")).as(nome).isEqualTo("ascii_bin");
+            }
+            if (nome.endsWith("_em")) {
+                assertThat(((Number) coluna.get("precisao")).intValue()).as(nome).isEqualTo(6);
+            }
+            // só os dois momentos opcionais aceitam nulo
+            assertThat(coluna.get("nulavel")).as(nome)
+                .isEqualTo(nome.equals("usada_em") || nome.equals("revogada_em") ? "YES" : "NO");
+        });
+    }
+
+    @Test
+    void hashDoTokenDeRenovacaoDeveSerUnico() {
+        Usuario usuario = usuarioRepository.saveAndFlush(
+            new Usuario("conta.sessao", "senha-criptografada")
+        );
+        LocalDateTime agora = LocalDateTime.parse("2026-12-02T12:00:00.123456");
+        String hash = "a".repeat(64);
+
+        SessaoRefresh primeira = sessaoRefreshRepository.saveAndFlush(SessaoRefresh.abrir(
+            usuario, hash, agora, Duration.ofDays(7), Duration.ofDays(30)
+        ));
+
+        // os microssegundos voltam do banco como foram gravados
+        assertThat(sessaoRefreshRepository.findById(primeira.getId()).orElseThrow().getCriadaEm())
+            .isEqualTo(agora);
+
+        assertThatThrownBy(() -> sessaoRefreshRepository.saveAndFlush(SessaoRefresh.abrir(
+            usuario, hash, agora, Duration.ofDays(7), Duration.ofDays(30)
+        ))).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void sessoesDevemSairJuntoComAContaDiretoNoBanco() {
+        String regra = jdbcTemplate.queryForObject("""
+            SELECT DELETE_RULE
+            FROM information_schema.REFERENTIAL_CONSTRAINTS
+            WHERE CONSTRAINT_SCHEMA = DATABASE()
+              AND CONSTRAINT_NAME = 'fk_sessoes_refresh_usuario'
+            """, String.class);
+        assertThat(regra).isEqualTo("CASCADE");
+
+        Usuario usuario = usuarioRepository.saveAndFlush(
+            new Usuario("conta.sessao.cascata", "senha-criptografada")
+        );
+        sessaoRefreshRepository.saveAndFlush(SessaoRefresh.abrir(
+            usuario, "b".repeat(64), LocalDateTime.parse("2026-12-02T12:00:00"),
+            Duration.ofDays(7), Duration.ofDays(30)
+        ));
+
+        // como um administrador faria, sem passar pelo ContaService
+        jdbcTemplate.update("DELETE FROM usuarios WHERE id = ?", usuario.getId());
+
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM sessoes_refresh WHERE usuario_id = ?",
             Long.class,
             usuario.getId()
         )).isZero();

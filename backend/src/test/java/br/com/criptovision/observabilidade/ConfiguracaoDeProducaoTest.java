@@ -62,6 +62,24 @@ class ConfiguracaoDeProducaoTest {
         assertThat(padrao("spring.jpa.show-sql")).isEqualTo("false");
     }
 
+    @Test
+    void sessaoDoFrontendDeveTerOsPrazosEOCookieSeguroPorPadrao() {
+        assertThat(padrao("sessao.cookie-seguro")).isEqualTo("true");
+        assertThat(padrao("sessao.origens")).isEqualTo("http://localhost:5173");
+        assertThat(padrao("sessao.validade-acesso")).isEqualTo("10m");
+        assertThat(padrao("sessao.validade-renovacao")).isEqualTo("7d");
+        assertThat(padrao("sessao.validade-maxima")).isEqualTo("30d");
+        assertThat(padrao("sessao.retencao-apos-expirar")).isEqualTo("7d");
+        // depois do backup diário das 03:00 UTC
+        assertThat(padrao("sessao.limpeza-cron")).isEqualTo("0 30 4 * * *");
+    }
+
+    @Test
+    void renovacaoDaSessaoDeveTerLimitePorIp() {
+        assertThat(padrao("seguranca.tentativas.renovacao-por-ip.maximo")).isEqualTo("60");
+        assertThat(padrao("seguranca.tentativas.renovacao-por-ip.janela")).isEqualTo("1m");
+    }
+
     private static String padrao(String chave) {
         String valor = propriedades.getProperty(chave);
         assertThat(valor).as(chave).isNotNull();

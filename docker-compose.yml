@@ -85,6 +85,9 @@ services:
       SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:5174}
+      # origens do app que podem renovar e encerrar a sessão (cabeçalho Origin, contra
+      # CSRF): https://DOMINIO_APP na produção ou, sem ele, o frontend local
+      SESSAO_ORIGENS: ${DOMINIO_APP:+https://}${DOMINIO_APP:-http://localhost:5173}
       # aceita os cabeçalhos X-Forwarded-* só de IPs internos (o Caddy, na rede
       # do Docker), para que o IP do cliente e o HTTPS sejam os reais. É seguro
       # porque a porta da API só aceita conexões da própria máquina
