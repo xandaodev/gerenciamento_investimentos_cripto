@@ -8,7 +8,7 @@
 > - A seção "Notas para a revisão", no fim, lista o que ainda precisa ser decidido. Ela não faz parte do texto final.
 > - Ao publicar, remova este aviso e as notas, e preencha a versão e a data abaixo.
 >
-> Rascunho escrito a partir do comportamento da API em 2026-11-27 (item #10 do ROADMAP) e atualizado em 2026-12-02 com a sessão do aplicativo (cookie de sessão e registros das sessões) e em 2026-12-03 com o Banco Central como fonte do câmbio (sem dados pessoais).
+> Rascunho escrito a partir do comportamento da API em 2026-11-27 (item #10 do ROADMAP) e atualizado em 2026-12-02 com a sessão do aplicativo (cookie de sessão e registros das sessões) e em 2026-12-03 com o Banco Central como fonte do câmbio (sem dados pessoais) e com a taxa, a corretora e a origem das transações.
 
 # Política de Privacidade do CriptoVision
 
@@ -32,7 +32,7 @@ A tabela mostra cada dado que o CriptoVision guarda ou usa, com a finalidade, a 
 | --- | --- | --- | --- |
 | **Login** (nome de usuário escolhido por você) | Identificar a sua conta e permitir o acesso | Execução de contrato (art. 7º, V) | Enquanto a conta existir. Apagado na exclusão da conta e, nos backups, em até 30 dias (seção 6) |
 | **Senha**, guardada só como hash (bcrypt) | Autenticar o acesso. A senha em si nunca é guardada nem registrada em log | Execução de contrato (art. 7º, V) | Igual ao login |
-| **Transações**: ativo, tipo (compra ou venda), quantidade, preço unitário e data | Calcular a carteira, o preço médio, o resultado (PNL), os totais e as simulações que você pede | Execução de contrato (art. 7º, V) | Igual ao login |
+| **Transações**: ativo, tipo (compra ou venda), quantidade, preço unitário, taxa, data, a corretora (se você a informar) e a origem do lançamento (manual ou importado) | Calcular a carteira, o preço médio, o resultado (PNL), os totais e as simulações que você pede | Execução de contrato (art. 7º, V) | Igual ao login |
 | **Versão das sessões**, um contador interno | Encerrar as sessões de todos os dispositivos no logout e na troca de senha | Execução de contrato (art. 7º, V) | Igual ao login |
 | **Token de acesso** (JWT) | Manter a sessão aberta. Ele fica no seu dispositivo, não no servidor. No aplicativo, fica só na memória da página, nunca gravado no navegador | Execução de contrato (art. 7º, V) | No aplicativo, expira em 10 minutos e é trocado por outro enquanto a sessão durar. Pela API direta, expira em 2 horas. Em ambos, deixa de valer antes no logout geral ou na troca de senha |
 | **Cookie da sessão** (`__Secure-cv_refresh`), com um código aleatório | Manter você conectado no aplicativo sem pedir a senha a cada 10 minutos. Ele não identifica você fora do CriptoVision e não é lido por nenhum script da página | Execução de contrato (art. 7º, V) | Fica no seu navegador por até 7 dias sem uso e no máximo 30 dias desde o login. É apagado ao sair |

@@ -135,9 +135,12 @@ public class CarteiraService {
     // metodo 2, o motor
     public void processarTransacao(Moeda moeda, Transacao transacao, boolean salvarNoBanco) throws SaldoInsuficienteException {
 
+        // a taxa entra no custo da compra e sai do valor recebido na venda
+        BigDecimal taxa = validarTaxa(transacao);
+
         if (transacao.getTipo() == TipoTransacao.COMPRA) {
-            // custoNovaCompra = quantidade * precoUnitario (multiplicação exata, sem arredondar)
-            BigDecimal custoNovaCompra = transacao.getQuantidade().multiply(transacao.getPrecoUnitario());
+            // custoNovaCompra = quantidade × precoUnitario + taxa (exato, sem arredondar)
+            BigDecimal custoNovaCompra = transacao.getValorBruto().add(taxa);
 
             // o custo acumulado também é exato; o preço médio é derivado dele em Moeda.getPrecoMedio
             moeda.setSaldo(moeda.getSaldo().add(transacao.getQuantidade()));
@@ -166,8 +169,9 @@ public class CarteiraService {
                     .multiply(novoSaldo)
                     .divide(moeda.getSaldo(), PRECISAO_CUSTO);
 
+            // o lucro realizado sai do valor líquido: o bruto menos a taxa
             BigDecimal custoParteVendida = moeda.getCustoTotal().subtract(custoRestante);
-            BigDecimal valorRecebidoNaVenda = transacao.getQuantidade().multiply(transacao.getPrecoUnitario());
+            BigDecimal valorRecebidoNaVenda = transacao.getValorBruto().subtract(taxa);
             BigDecimal lucroOperacao = valorRecebidoNaVenda.subtract(custoParteVendida);
 
             moeda.setSaldo(novoSaldo);
@@ -177,6 +181,27 @@ public class CarteiraService {
         if (salvarNoBanco){
             this.transacaoRepo.save(transacao);
         }
+    }
+
+    /**
+     * A taxa nunca é negativa e, na venda, não passa do valor bruto (quantidade × preço):
+     * o valor recebido nunca fica negativo. Na compra, não há limite além do formato.
+     */
+    static BigDecimal validarTaxa(Transacao transacao) {
+        BigDecimal taxa = transacao.getTaxa() == null ? BigDecimal.ZERO : transacao.getTaxa();
+
+        if (taxa.signum() < 0) {
+            throw new IllegalArgumentException("A taxa não pode ser negativa.");
+        }
+
+        if (transacao.getTipo() == TipoTransacao.VENDA
+            && taxa.compareTo(transacao.getValorBruto()) > 0) {
+            throw new IllegalArgumentException(
+                "A taxa da venda não pode ser maior que o valor da venda (quantidade × preço unitário)."
+            );
+        }
+
+        return taxa;
     }
 
     public List<Transacao> carregarHistoricoDeTransacoes(Usuario usuario){
@@ -514,10 +539,13 @@ public class CarteiraService {
         );
     }
 
+    // o que saiu do bolso nas compras (bruto + taxa) e o que entrou nas vendas (bruto − taxa)
     private static BigDecimal somarOperacoes(List<Transacao> historico, TipoTransacao tipo) {
         return historico.stream()
             .filter(transacao -> transacao.getTipo() == tipo)
-            .map(transacao -> transacao.getQuantidade().multiply(transacao.getPrecoUnitario()))
+            .map(transacao -> tipo == TipoTransacao.COMPRA
+                ? transacao.getValorBruto().add(transacao.getTaxa())
+                : transacao.getValorBruto().subtract(transacao.getTaxa()))
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -627,33 +655,69 @@ public class CarteiraService {
         });
     }
 
+    /**
+     * Alteração pelo {@code PUT /transacoes/{id}} atual, que não conhece a taxa nem a
+     * corretora: as duas são preservadas, em vez de zeradas.
+     */
     public Transacao atualizarTransacao(Long id, TransacaoRequestDTO dados, Usuario usuario){
+        return atualizarTransacao(id, dados.toEntity(), true, usuario);
+    }
+
+    /**
+     * Alteração pelo {@code /api/v1}: a candidata traz todos os dados, inclusive a taxa e a
+     * corretora, que substituem os anteriores.
+     */
+    public Transacao substituirTransacao(Long id, Transacao candidata, Usuario usuario){
+        return atualizarTransacao(id, candidata, false, usuario);
+    }
+
+    private Transacao atualizarTransacao(
+        Long id,
+        Transacao candidata,
+        boolean manterTaxaECorretora,
+        Usuario usuario
+    ) {
         // verificação antecipada para responder 404 sem consultar a Binance.
         // usa exists para não carregar a entidade antes do bloqueio
         if (!transacaoRepo.existsByIdAndUsuario(id, usuario)) {
             throw new TransacaoNaoEncontradaException(id);
         }
 
+        // a taxa da venda já é conferida aqui, com 400; a preservada, abaixo
+        if (!manterTaxaECorretora) {
+            validarTaxa(candidata);
+        }
+
         // a chamada HTTP acontece fora da transação para não segurar o bloqueio
         String tickerNormalizado =
-            validarTicker(dados.ticker());
+            validarTicker(candidata.getTicker());
 
         return executarComHistoricoBloqueado(
             usuario,
-            () -> aplicarAtualizacao(id, dados, tickerNormalizado, usuario)
+            () -> aplicarAtualizacao(id, candidata, manterTaxaECorretora, tickerNormalizado, usuario)
         );
     }
 
     private Transacao aplicarAtualizacao(
         Long id,
-        TransacaoRequestDTO dados,
+        Transacao transacaoCandidata,
+        boolean manterTaxaECorretora,
         String tickerNormalizado,
         Usuario usuario
     ) {
         Transacao transacaoExistente = buscarTransacaoPorId(id, usuario);
 
-        Transacao transacaoCandidata = dados.toEntity();
         transacaoCandidata.setTicker(tickerNormalizado);
+
+        if (manterTaxaECorretora) {
+            transacaoCandidata.setTaxa(transacaoExistente.getTaxa());
+            transacaoCandidata.setCorretora(transacaoExistente.getCorretora());
+            // a taxa preservada pode não caber numa venda que ficou menor: 400, não 409
+            validarTaxa(transacaoCandidata);
+        }
+
+        // a origem é de quando a transação entrou e nunca muda
+        transacaoCandidata.setOrigem(transacaoExistente.getOrigem());
 
         transacaoCandidata.setId(
             transacaoExistente.getId()
@@ -716,6 +780,12 @@ public class CarteiraService {
         transacaoExistente.setData(
             transacaoCandidata.getData()
         );
+        transacaoExistente.setTaxa(
+            transacaoCandidata.getTaxa()
+        );
+        transacaoExistente.setCorretora(
+            transacaoCandidata.getCorretora()
+        );
 
         return transacaoRepo.save(transacaoExistente);
     }
@@ -756,6 +826,12 @@ public class CarteiraService {
 
     public Transacao registrarNovaTransacao(Transacao novaTransacao, Usuario usuario){
         novaTransacao.setUsuario(usuario);
+
+        // a origem é do servidor: o que entra por aqui foi lançado pelo usuário
+        novaTransacao.setOrigem(OrigemTransacao.MANUAL);
+
+        // taxa negativa ou maior que a venda: 400 antes de consultar a Binance
+        validarTaxa(novaTransacao);
 
         // a chamada HTTP acontece fora da transação para não segurar o bloqueio
         String tickerNormalizado =

@@ -321,12 +321,17 @@ id
 ticker
 quantidade
 precoUnitario
+taxa
+corretora
+origem
 data
 tipo
 usuario
 ```
 
 O identificador é gerado automaticamente pelo banco.
+
+A taxa (`DECIMAL(38, 18)`, nunca nula, zero por padrão, com um `CHECK` que recusa valor negativo), a corretora (`VARCHAR(60)`, opcional) e a origem (`VARCHAR(20)`, enum `OrigemTransacao`: `MANUAL`, `IMPORTACAO_CSV` ou `API`) vieram na V9. A origem é texto (`@Enumerated(STRING)` com `columnDefinition = "varchar(20)"`), e não o `ENUM` do MySQL que o Hibernate usaria por padrão, para um valor novo não exigir migration. Um `@JdbcTypeCode(SqlTypes.VARCHAR)` faria o Hibernate gravar o ordinal (`"0"`) no lugar do nome; o `TaxaTransacaoHttpTest` confere o valor gravado. O `CarteiraService` grava `MANUAL` em toda transação criada e nunca muda a origem numa alteração. A alteração tem dois caminhos: `atualizarTransacao` (o `PUT` atual, que preserva a taxa e a corretora) e `substituirTransacao` (o `/api/v1`, que as substitui). O `CarteiraService.validarTaxa` recusa taxa negativa e taxa de venda maior que o valor bruto, antes de consultar a Binance, e o motor repete a conferência a cada replay.
 
 A data é a da operação, sempre em UTC. O cliente pode informá-la no `TransacaoRequestDTO` (`OffsetDateTime`, com fuso obrigatório), e o DTO a converte para UTC. O `CarteiraService.resolverData` completa a data ausente (o momento atual, vindo do `Clock` em UTC, ou a data anterior na alteração), recusa datas no futuro além de 1 minuto e anteriores a 2009-01-03, e trunca em microssegundos, a precisão da coluna `DATETIME(6)`. Não há mais `@CreationTimestamp`, que gravava o momento da persistência no fuso da JVM e ignorava qualquer data informada.
 
@@ -467,9 +472,10 @@ V5__exclui_transacoes_com_o_usuario.sql  FK fk_transacoes_usuario com ON DELETE 
 V6__indice_historico_por_usuario.sql     índice (usuario_id, data, id) em transacoes
 V7__cria_sessoes_refresh.sql             tabela sessoes_refresh (sessão do frontend)
 V8__cria_cambio_ptax.sql                 tabela cambio_ptax (PTAX de fechamento, uma linha por dia útil)
+V9__adiciona_taxa_corretora_e_origem.sql taxa, corretora e origem em transacoes
 ```
 
-O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
+O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`, e os tipos, padrões e o `CHECK` da V9, no `MigracoesMysqlIT`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
 
 O Hibernate apenas valida o schema criado pelo Flyway:
 
@@ -1496,6 +1502,7 @@ Principais grupos:
 * `SessaoRefreshTest` (regras da entidade: validade de 7 dias, prazo de 30 dias da família, rotação, reuso e versão), `TokenDeRenovacaoTest` (tamanho, unicidade, vetor conhecido do SHA-256 e formato do cookie) e `SessaoPropertiesTest` (validação de `sessao.*`, atributos do cookie, o cookie sem `Secure` e a recusa de subir assim atrás de um proxy);
 * `SessaoV1HttpTest`, que verifica por `MockMvc`, com um relógio ajustável no contexto: o cadastro sem sessão e o limite dividido com o `/auth/register`; o login com o cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path`), só o hash no banco, o token de acesso valendo nas rotas novas e antigas e expirando em 10 minutos; os contadores de falhas divididos com o `/auth/login`; a rotação; o reuso derrubando a família inteira, com a métrica; a validade de 7 dias renovada a cada uso e o prazo de 30 dias; o logout geral, a troca de senha e a exclusão da conta derrubando a renovação; o `403` sem `Origin`, com `Origin` de fora ou sem o cabeçalho próprio, sem gastar o token; o `429` da renovação; o encerramento de um dispositivo só; a limpeza; e as sessões na exportação, sem hash;
 * `BcbPtaxClientTest` (`MockRestServiceServer`: a URI da Olinda com as datas, os valores exatos, o horário de Brasília convertido para UTC, inclusive no horário de verão de 2009, o período sem boletim e as respostas recusadas); `CambioServiceTest` (com relógio fixo: o dia de Brasília, segunda antes e depois das 13h, o boletim de hoje já gravado, a primeira carga em 18 blocos, a falha no meio da carga, a gravação sem repetir datas, a variação e o feriado); e `CambioV1HttpTest` (o JSON do `/api/v1/cambio/usd-brl`, a variação nula sem boletim anterior, o `503` sem boletim e o `401`);
+* `CarteiraServiceTaxaTest` (a taxa no custo da compra, a venda que não mexe no custo restante, a venda total, a taxa igual e maior que o valor da venda, a taxa negativa e o PNL do resumo) e `TaxaTransacaoHttpTest` (o cadastro no v1 com taxa, corretora e a origem do servidor, as recusas com `400`, o `PUT` do v1 substituindo e o atual preservando, o cadastro atual ignorando a taxa, os totais, os aportes por moeda e a exportação);
 * `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.
 
 Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada dentro de `backend/` com:
@@ -1516,7 +1523,7 @@ Grupos atuais:
 
 * `BackupMysqlIT`, que constrói a imagem de `backup/Dockerfile` (em `../backup`, porque o Maven roda em `backend/`) e verifica, contra um MySQL que exige TLS e um bucket S3 de teste (`rclone serve s3`): que o backup chega cifrado ao servidor e ao bucket, sem nenhum texto do banco legível; o teste de restauração num MySQL temporário; a restauração com os valores de 18 casas exatos; a exigência de `--confirmar`; a recusa de uma senha errada; a restauração a partir do bucket quando o servidor perdeu os arquivos; e a recusa de rodar sem `BACKUP_SENHA`;
 * `ConexaoSeguraMysqlIT`, que verifica que o pool da aplicação conecta com TLS num MySQL que exige transporte seguro e que uma conexão sem TLS é recusada. O container dos testes roda com `--require-secure-transport=ON`, e a aplicação conecta com `sslMode=REQUIRED` e sem `allowPublicKeyRetrieval`, como no `docker-compose.yml`;
-* `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala), que valores no limite da validação são gravados e lidos sem perda e, na `sessoes_refresh`, o `ascii_bin`, o `DATETIME(6)`, os nulos, o hash único e o `CASCADE`;
+* `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, as colunas, os padrões e o `CHECK` da taxa da V9 (uma linha gravada sem as colunas novas fica com taxa zero e origem `MANUAL`), que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala), que valores no limite da validação são gravados e lidos sem perda e, na `sessoes_refresh`, o `ascii_bin`, o `DATETIME(6)`, os nulos, o hash único e o `CASCADE`;
 * `CambioMysqlIT`, que verifica a gravação idempotente da PTAX (duas atualizações com os mesmos boletins não duplicam nem alteram nada), o `DECIMAL(12, 6)` e os microssegundos da V8 e a PTAX de um feriado e de um fim de semana;
 * `RenovacaoConcorrenteMysqlIT`, com duas renovações do mesmo cookie: uma determinística, em que a segunda espera (no `PROCESSLIST`) a trava da primeira e depois encontra o token usado, e uma corrida real repetida 10 vezes. Em todas, só uma renovação passa, a outra é reuso, e o token que a vencedora criou também cai;
 * `ConcorrenciaTransacoesMysqlIT`, que executa o mesmo cenário do `ConcorrenciaTransacoesTest` (os dois herdam de `CenarioConcorrenciaTransacoes`) sob o REPEATABLE READ do InnoDB. Só ele detecta uma leitura comum feita antes do `SELECT ... FOR UPDATE`, porque o H2 não reproduz o snapshot de leitura do MySQL.

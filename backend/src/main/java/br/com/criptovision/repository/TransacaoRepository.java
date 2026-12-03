@@ -57,11 +57,11 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
     @Query("DELETE FROM Transacao t WHERE t.usuario = :usuario")
     int excluirTodasDoUsuario(@Param("usuario") Usuario usuario);
 
-    // calcula o total de dólares aportados, agrupado por moeda
+    // calcula o total de dólares aportados (valor das compras mais as taxas), por moeda
     @Query("""
         SELECT
             t.ticker AS ticker,
-            SUM(t.quantidade * t.precoUnitario) AS totalAportado
+            SUM(t.quantidade * t.precoUnitario + t.taxa) AS totalAportado
         FROM Transacao t
         WHERE t.tipo = :tipo
           AND t.usuario = :usuario

@@ -173,7 +173,7 @@ public class TransacaoV1Controller {
         @RequestBody @Valid TransacaoV1RequestDTO dados
     ) {
         Transacao salva = carteiraService.registrarNovaTransacao(
-            dados.paraRequisicaoAtual().toEntity(),
+            dados.paraEntidade(),
             usuario
         );
 
@@ -205,7 +205,9 @@ public class TransacaoV1Controller {
     @PutMapping("/{id}")
     @Operation(
         summary = "Alterar transação",
-        description = "Substitui os dados da transação. Sem data, ela mantém a que já tinha.",
+        description = "Substitui os dados da transação, inclusive a taxa e a corretora (sem "
+            + "elas, a transação fica sem taxa e sem corretora). Sem data, ela mantém a que já "
+            + "tinha. A origem não muda.",
         operationId = "alterarTransacao"
     )
     @ApiResponse(responseCode = "200", description = "Transação alterada.")
@@ -239,7 +241,7 @@ public class TransacaoV1Controller {
         @RequestBody @Valid TransacaoV1RequestDTO dados
     ) {
         return TransacaoV1DTO.de(
-            carteiraService.atualizarTransacao(id, dados.paraRequisicaoAtual(), usuario)
+            carteiraService.substituirTransacao(id, dados.paraEntidade(), usuario)
         );
     }
 

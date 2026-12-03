@@ -12,6 +12,14 @@ import type { TipoTransacao } from './tipoTransacao';
  */
 export interface DadosDaTransacao {
   /**
+     * Corretora onde a operação foi feita, até 60 caracteres. Opcional: sem ela (ou em branco), a transação fica sem corretora, inclusive na alteração.
+     * @minLength 0
+     * @maxLength 60
+     * @nullable
+     * @pattern ^[^\p{Cntrl}]*$
+     */
+  corretora?: string | null;
+  /**
      * Data e hora da operação, em ISO 8601 com fuso, como "2025-03-10T14:00:00-03:00". Opcional: sem ela, vale o momento do cadastro e, na alteração, a data atual da transação. Não pode estar no futuro nem ser anterior a 2009-01-03.
      * @nullable
      */
@@ -26,6 +34,12 @@ export interface DadosDaTransacao {
      * @pattern ^-?\d{1,40}(\.\d{1,40})?$
      */
   quantidade: string;
+  /**
+     * Taxa da operação, em USDT, maior ou igual a zero, com até 18 casas decimais. Na compra, soma ao custo; na venda, sai do valor recebido e não pode passar do valor da venda (quantidade × preço). Opcional: sem ela, a taxa é zero, inclusive na alteração.
+     * @nullable
+     * @pattern ^-?\d{1,40}(\.\d{1,40})?$
+     */
+  taxa?: string | null;
   /**
      * Símbolo do ativo. É normalizado para letras maiúsculas.
      * @minLength 0

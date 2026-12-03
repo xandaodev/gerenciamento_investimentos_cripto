@@ -6,23 +6,33 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { TipoTransacao } from './tipoTransacao';
+import type { TransacaoDoUsuarioOrigem } from './transacaoDoUsuarioOrigem';
 
 /**
  * Uma compra ou venda registrada. Valores em USDT, como texto decimal.
  */
 export interface TransacaoDoUsuario {
+  /**
+     * Corretora, se informada.
+     * @nullable
+     */
+  corretora?: string | null;
   /** Data e hora da operação, em UTC. */
   data?: string;
   /** Identificador da transação. */
   id?: number;
+  /** De onde veio a transação. */
+  origem?: TransacaoDoUsuarioOrigem;
   /** Preço unitário. */
   precoUnitario?: string;
   /** Quantidade negociada. */
   quantidade?: string;
+  /** Taxa da operação, em USDT. Zero quando não informada. */
+  taxa?: string;
   /** Ticker do ativo. */
   ticker?: string;
   /** Tipo da operação. */
   tipo?: TipoTransacao;
-  /** Valor da operação (quantidade × preço unitário). */
+  /** Valor bruto da operação (quantidade × preço unitário), sem a taxa. */
   valorTotal?: string;
 }

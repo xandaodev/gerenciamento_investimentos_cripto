@@ -1107,7 +1107,7 @@ export const getAlterarTransacaoUrl = (id: number,) => {
 }
 
 /**
- * Substitui os dados da transação. Sem data, ela mantém a que já tinha.
+ * Substitui os dados da transação, inclusive a taxa e a corretora (sem elas, a transação fica sem taxa e sem corretora). Sem data, ela mantém a que já tinha. A origem não muda.
  * @summary Alterar transação
  */
 export const alterarTransacao = async (id: number,
@@ -1161,7 +1161,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AlterarTransacaoMutationVariables = {id: number;data: DadosDaTransacao}
 
     /**
- * Substitui os dados da transação. Sem data, ela mantém a que já tinha.
+ * Substitui os dados da transação, inclusive a taxa e a corretora (sem elas, a transação fica sem taxa e sem corretora). Sem data, ela mantém a que já tinha. A origem não muda.
  * @summary Alterar transação
  */
 export const useAlterarTransacao = <TError = ErrorType<ProblemaApi>,
