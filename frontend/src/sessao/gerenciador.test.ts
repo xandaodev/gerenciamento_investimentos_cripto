@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { clienteHttp, ErroDaApi, usarAutenticacao } from '../api/cliente-http'
 import { respostaJson } from '../testes/renderizar'
@@ -110,10 +110,6 @@ async function autenticado(servidor: ReturnType<typeof servidorFalso>, dependenc
 function situacao(gerenciador: GerenciadorDaSessao) {
   return gerenciador.sessao()
 }
-
-afterEach(() => {
-  usarAutenticacao(null)
-})
 
 describe('sessão ao abrir o app', () => {
   it('é recuperada pelo cookie, com a renovação protegida contra CSRF', async () => {

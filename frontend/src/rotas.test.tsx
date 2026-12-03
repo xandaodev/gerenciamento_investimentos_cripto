@@ -14,6 +14,26 @@ describe('rotas privadas', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
+  it('depois do Sair, levam ao /entrar sem lembrar de onde o usuário veio', async () => {
+    simularApi()
+    const { roteador } = renderizarApp({ caminho: '/ativos', controle: controleDaSessao({ situacao: 'anonima', motivo: 'saiu' }) })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument()
+    expect(roteador.state.location.state).toBeNull()
+  })
+
+  it('sem poder verificar a sessão, mostram o erro e deixam tentar de novo', async () => {
+    simularApi()
+    const controle = controleDaSessao({ situacao: 'indisponivel', erro: new TypeError('Failed to fetch') })
+    const { usuario } = renderizarApp({ caminho: '/', controle })
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Não foi possível verificar a sua sessão')
+    expect(alerta).toHaveTextContent('Não foi possível falar com o servidor. Confira a sua conexão.')
+    await usuario.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(controle.tentarDeNovo).toHaveBeenCalledOnce()
+  })
+
   it('enquanto a sessão é verificada, mostram o carregamento', () => {
     simularApi()
     renderizarApp({ caminho: '/', controle: controleDaSessao({ situacao: 'verificando' }) })
