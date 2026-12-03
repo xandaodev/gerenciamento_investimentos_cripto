@@ -16,6 +16,18 @@ Stack: Java 25, Spring Boot 4 (`spring-boot-starter-webmvc`, `-restclient`), Spr
 
 O CriptoVision é o principal projeto pessoal do autor. O objetivo é transformá-lo num produto sólido e publicá-lo para usuários reais. Por isso, segurança, confiabilidade dos cálculos financeiros e qualidade do código têm prioridade sobre velocidade de entrega.
 
+## Como trabalhar com o autor
+
+O autor trabalha sozinho com o Claude Code. As regras dele estão em `docs/GUIA_DO_AUTOR.md`. Você deve:
+
+- Responder sempre em português, em linguagem simples (o autor é estudante de Computação), com uma recomendação clara em toda decisão.
+- No início de cada sessão, ler a Situação do `docs/PLANO_ETAPAS.md` e resumir em até 5 linhas onde paramos.
+- Antes de começar cada item, avisar se o modelo ou o esforço atual não é o indicado no `docs/GUIA_DO_AUTOR.md`, dizer o comando (`/model` e `/effort`) e parar até o autor trocar.
+- Commitar o progresso na branch a cada parte concluída e atualizar a Situação do `PLANO_ETAPAS.md` a cada PR.
+- Em PRs de segurança, cálculo financeiro, migrations com dados reais ou contrato do Carteira Geral: abrir o PR com uma seção "Como revisar" em linguagem simples, **não** fazer merge e sugerir a revisão independente numa sessão nova.
+- Avisar quando a conversa estiver ficando grande e sugerir `/clear` no fim do item.
+- Manter este arquivo enxuto: regras aqui, detalhes nos docs.
+
 ## Repository layout
 
 Monorepo (etapa 1 of `docs/PLANO_ETAPAS.md`). `backend/` holds the Spring Boot API (`pom.xml`, Maven wrapper, `src/`, the API `Dockerfile` and `.dockerignore`). `frontend/` holds the web app (Vite, React, TypeScript strict, npm with a lockfile; Node 24 from `.nvmrc`). For now it is a single placeholder page; the real stack and screens come in etapa 2. The root keeps `docker-compose.yml` (with a fixed `name: gerenciamento_investimentos_cripto`, so the MySQL volume keeps its name wherever the repo is cloned), `Caddyfile`, `.env`, `backup/`, `scripts/` and `docs/`. Paths to Java code below are relative to `backend/`. `ContratoCarteiraGeralHttpTest` locks the contract the author's other project (Carteira Geral) reads every 10 s from `http://localhost:8080`: `POST /auth/login` → `token`, and `GET /carteira/resumo` → `valorTotalCarteira`, `variacao24hCarteira` (JSON numbers), `cotacoesAtualizadasEm` (ISO 8601) and `cotacoesParciais` (boolean). Never change those without warning.
