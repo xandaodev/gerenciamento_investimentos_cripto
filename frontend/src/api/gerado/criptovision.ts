@@ -30,6 +30,7 @@ import type {
   Credenciais,
   DadosDaNovaConta,
   DadosDaTransacao,
+  DetalheDoAtivo,
   ListarTransacoesParams,
   PaginaDeTransacoes,
   ProblemaApi,
@@ -81,6 +82,120 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getObterAtivoUrl = (ticker: string,) => {
+
+
+
+
+  return `/api/v1/ativos/${ticker}`
+}
+
+/**
+ * Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.
+ * @summary Obter o detalhe de um ativo
+ */
+export const obterAtivo = async (ticker: string, options?: Parameters<typeof clienteHttp>[1]): Promise<DetalheDoAtivo> => {
+
+  return clienteHttp<DetalheDoAtivo>(getObterAtivoUrl(ticker),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getObterAtivoQueryKey = (ticker: string,) => {
+    return [
+    `/api/v1/ativos/${ticker}`
+    ] as const;
+    }
+
+
+export const getObterAtivoQueryOptions = <TData = Awaited<ReturnType<typeof obterAtivo>>, TError = ErrorType<ProblemaApi>>(ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterAtivo>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObterAtivoQueryKey(ticker);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obterAtivo>>> = ({ signal }) => obterAtivo(ticker, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: ticker !== null && ticker !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obterAtivo>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObterAtivoQueryResult = NonNullable<Awaited<ReturnType<typeof obterAtivo>>>
+export type ObterAtivoQueryError = ErrorType<ProblemaApi>
+
+
+/**
+ * Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.
+ * @summary Obter o detalhe de um ativo
+ */
+export function useObterAtivo<TData = Awaited<ReturnType<typeof obterAtivo>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterAtivo>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterAtivo>>,
+          TError,
+          Awaited<ReturnType<typeof obterAtivo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.
+ * @summary Obter o detalhe de um ativo
+ */
+export function useObterAtivo<TData = Awaited<ReturnType<typeof obterAtivo>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterAtivo>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterAtivo>>,
+          TError,
+          Awaited<ReturnType<typeof obterAtivo>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.
+ * @summary Obter o detalhe de um ativo
+ */
+export function useObterAtivo<TData = Awaited<ReturnType<typeof obterAtivo>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterAtivo>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.
+ * @summary Obter o detalhe de um ativo
+ */
+export function useObterAtivo<TData = Awaited<ReturnType<typeof obterAtivo>>, TError = ErrorType<ProblemaApi>>(
+ ticker: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterAtivo>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObterAtivoQueryOptions(ticker,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getObterCambioUsdBrlUrl = () => {
 

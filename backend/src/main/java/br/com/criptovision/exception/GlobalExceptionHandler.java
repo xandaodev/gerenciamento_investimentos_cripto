@@ -337,6 +337,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
         TransacaoNaoEncontradaException.class,
+        AtivoNaoEncontradoException.class,
         ArquivoNaoEncontradoException.class,
         NoResourceFoundException.class
     })

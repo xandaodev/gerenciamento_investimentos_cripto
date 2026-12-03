@@ -145,7 +145,8 @@ Em `controller.v1`, o contrato do frontend novo (`/api/v1`, decisão A do `PLANO
 * `TransacaoV1Controller`: `/api/v1/transacoes`, com listagem paginada e filtros, e o CRUD;
 * `SessaoV1Controller`: `/api/v1/sessao` (login), `/renovacao` e `/encerramento`, a sessão do frontend com o token de renovação em cookie;
 * `ContaV1Controller`: `/api/v1/contas`, o cadastro, com as regras e o limite do `/auth/register`;
-* `CambioV1Controller`: `/api/v1/cambio/usd-brl`, a PTAX mais recente (seção 9.1).
+* `CambioV1Controller`: `/api/v1/cambio/usd-brl`, a PTAX mais recente (seção 9.1);
+* `AtivoV1Controller`: `/api/v1/ativos/{ticker}`, o detalhe de um ativo (`CarteiraService.detalharAtivo`, que faz o replay só das transações do ativo e devolve um `DetalheDoAtivo`).
 
 Os controllers v1 usam injeção por construtor e nunca devolvem entidades.
 
@@ -439,9 +440,13 @@ ticker
 saldo
 custoTotal
 variacao24h
+lucroRealizado
+totalComprado
+quantidadeDeTransacoes
+primeiraCompraEm
 ```
 
-O saldo e o custo total utilizam `BigDecimal`. O `custoTotal` é o custo de aquisição do saldo atual, acumulado sem arredondamento nas compras e reduzido proporcionalmente nas vendas.
+O saldo e o custo total utilizam `BigDecimal`. Desde a 2.4b, o `processarTransacao` também chama `registrarCompra` e `registrarVenda`, que acumulam o lucro realizado de cada venda (antes calculado e descartado), o total comprado, o número de transações e a data da primeira compra. Nenhum deles é gravado: saem do replay, como o saldo. O `calcularResumo` soma o realizado de todas as moedas e põe as de saldo zero com transações em `ResumoCalculado.encerrados`. O `custoTotal` é o custo de aquisição do saldo atual, acumulado sem arredondamento nas compras e reduzido proporcionalmente nas vendas.
 
 O preço médio não é armazenado. `getPrecoMedio()` o calcula como `custoTotal ÷ saldo`, com 18 casas decimais e `HALF_UP`, e devolve zero quando não há saldo. Esse valor arredondado é só para leitura e nunca volta para o processamento das transações seguintes. As regras completas estão nas seções 6, 8 e 11 de `docs/BUSINESS_RULES.md`.
 
@@ -1148,6 +1153,7 @@ Todos os endpoints de transações, carteira e análises exigem autenticação e
 ```http
 GET    /api/v1/carteira/resumo
 GET    /api/v1/carteira/totais
+GET    /api/v1/ativos/{ticker}
 GET    /api/v1/transacoes?ticker=&tipo=&de=&ate=&pagina=&tamanho=
 POST   /api/v1/transacoes
 GET    /api/v1/transacoes/{id}
@@ -1502,6 +1508,7 @@ Principais grupos:
 * `SessaoRefreshTest` (regras da entidade: validade de 7 dias, prazo de 30 dias da família, rotação, reuso e versão), `TokenDeRenovacaoTest` (tamanho, unicidade, vetor conhecido do SHA-256 e formato do cookie) e `SessaoPropertiesTest` (validação de `sessao.*`, atributos do cookie, o cookie sem `Secure` e a recusa de subir assim atrás de um proxy);
 * `SessaoV1HttpTest`, que verifica por `MockMvc`, com um relógio ajustável no contexto: o cadastro sem sessão e o limite dividido com o `/auth/register`; o login com o cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path`), só o hash no banco, o token de acesso valendo nas rotas novas e antigas e expirando em 10 minutos; os contadores de falhas divididos com o `/auth/login`; a rotação; o reuso derrubando a família inteira, com a métrica; a validade de 7 dias renovada a cada uso e o prazo de 30 dias; o logout geral, a troca de senha e a exclusão da conta derrubando a renovação; o `403` sem `Origin`, com `Origin` de fora ou sem o cabeçalho próprio, sem gastar o token; o `429` da renovação; o encerramento de um dispositivo só; a limpeza; e as sessões na exportação, sem hash;
 * `BcbPtaxClientTest` (`MockRestServiceServer`: a URI da Olinda com as datas, os valores exatos, o horário de Brasília convertido para UTC, inclusive no horário de verão de 2009, o período sem boletim e as respostas recusadas); `CambioServiceTest` (com relógio fixo: o dia de Brasília, segunda antes e depois das 13h, o boletim de hoje já gravado, a primeira carga em 18 blocos, a falha no meio da carga, a gravação sem repetir datas, a variação e o feriado); e `CambioV1HttpTest` (o JSON do `/api/v1/cambio/usd-brl`, a variação nula sem boletim anterior, o `503` sem boletim e o `401`);
+* `CarteiraServicePnlRealizadoTest` (o realizado acumulado em vendas parciais, com taxas, depois de vender tudo e recomprar, sem resíduo da divisão, e no resumo, com os encerrados e sem cotação) e `AtivoV1HttpTest` (o detalhe do ativo com taxas, transações da mais nova para a mais antiga e ticker normalizado; ativo encerrado; sem cotação; `404` sem histórico ou com histórico só de outro usuário; `400` no ticker inválido; `401`; e o resumo v1 com `pnlRealizado`, `pnlTotal` e `encerrados`);
 * `CarteiraServiceTaxaTest` (a taxa no custo da compra, a venda que não mexe no custo restante, a venda total, a taxa igual e maior que o valor da venda, a taxa negativa e o PNL do resumo) e `TaxaTransacaoHttpTest` (o cadastro no v1 com taxa, corretora e a origem do servidor, as recusas com `400`, o `PUT` do v1 substituindo e o atual preservando, o cadastro atual ignorando a taxa, os totais, os aportes por moeda e a exportação);
 * `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.
 
@@ -1568,8 +1575,8 @@ Os principais pontos identificados são:
 4. ~~as simulações de DCA e de venda e o endpoint `/carteira/total` ainda utilizam `double`~~ (resolvida: todo o cálculo financeiro usa `BigDecimal`);
 5. parte da injeção de dependências ainda é realizada por atributos (`@Autowired` em `CarteiraController`, `TransacaoController` e `AnaliseController`; os controllers v1 já usam construtor);
 6. ~~não há paginação ou filtros no histórico~~ (resolvida no `/api/v1/transacoes`; o `/transacoes` atual continua devolvendo a lista inteira, para não mudar o contrato);
-7. não há lucro realizado persistido ou consolidado;
-8. não há suporte a taxas;
+7. ~~não há lucro realizado persistido ou consolidado~~ (resolvida na 2.4b: a `Moeda` acumula o realizado no replay, e o resumo v1 e o detalhe do ativo o expõem. Ele continua sem ser gravado, de propósito: sai do histórico, como o saldo);
+8. ~~não há suporte a taxas~~ (resolvida na 2.4a: taxa em USDT na transação, migration V9);
 9. `spring.jpa.open-in-view` ainda utiliza a configuração padrão;
 10. as colunas de dados da tabela `transacoes` ainda aceitam `NULL` no banco;
 11. ~~os testes usam schema gerado pelo Hibernate, então as migrations do Flyway não são exercitadas na suíte~~ (resolvida: os testes `*IT.java` aplicam as migrations num MySQL real; o `mvn test` continua usando o schema do Hibernate no H2);

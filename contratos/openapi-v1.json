@@ -18,6 +18,9 @@
     "description" : "Mesma origem"
   } ],
   "tags" : [ {
+    "description" : "Detalhe de cada ativo da carteira autenticada.",
+    "name" : "Ativos"
+  }, {
     "description" : "Resumo e totais da carteira autenticada.",
     "name" : "Carteira"
   }, {
@@ -34,6 +37,70 @@
     "name" : "Transações"
   } ],
   "paths" : {
+    "/api/v1/ativos/{ticker}" : {
+      "get" : {
+        "description" : "Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.",
+        "operationId" : "obterAtivo",
+        "parameters" : [ {
+          "description" : "Ticker do ativo.",
+          "example" : "BTC",
+          "in" : "path",
+          "name" : "ticker",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9]{1,20}$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DetalheDoAtivo"
+                }
+              }
+            },
+            "description" : "Ativo encontrado."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Ticker fora do formato."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Nenhuma transação do ativo na carteira."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter o detalhe de um ativo",
+        "tags" : [ "Ativos" ]
+      }
+    },
     "/api/v1/cambio/usd-brl" : {
       "get" : {
         "description" : "A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.",
@@ -860,6 +927,123 @@
         },
         "required" : [ "precoUnitario", "quantidade", "ticker", "tipo" ]
       },
+      "DetalheDoAtivo" : {
+        "type" : "object",
+        "description" : "Um ativo da carteira, aberto ou já vendido por inteiro, com as transações dele. Valores em USDT, como texto decimal. Os campos de mercado vêm nulos sem cotação: nunca como zero.",
+        "properties" : {
+          "cotacaoAtualizadaEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Horário da cotação, em UTC. Nulo sem cotação.",
+            "example" : "2026-12-02T14:30:00Z"
+          },
+          "cotacaoDesatualizada" : {
+            "type" : "boolean",
+            "description" : "Se a cotação é um valor anterior guardado.",
+            "example" : false
+          },
+          "cotacaoDisponivel" : {
+            "type" : "boolean",
+            "description" : "Se há cotação utilizável.",
+            "example" : true
+          },
+          "custoTotal" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Custo exato da posição atual, pelo preço pago, com as taxas.",
+            "example" : "1475"
+          },
+          "moeda" : {
+            "type" : "string",
+            "description" : "Moeda dos valores.",
+            "example" : "USDT"
+          },
+          "pnlNaoRealizado" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "PNL não realizado (valor atual − custo). Nulo sem cotação.",
+            "example" : "150"
+          },
+          "pnlPercentual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "PNL não realizado sobre o custo, em percentual. Nulo sem cotação.",
+            "example" : "10.16949153"
+          },
+          "pnlRealizado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Lucro realizado nas vendas, desde a primeira transação. Não depende de cotação.",
+            "example" : "320.5"
+          },
+          "pnlTotal" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "PNL total (realizado + não realizado). Nulo sem cotação.",
+            "example" : "470.5"
+          },
+          "precoAtual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Cotação atual. Nula sem cotação.",
+            "example" : "65000"
+          },
+          "precoMedio" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Preço médio de aquisição (custo ÷ saldo, 18 casas; zero sem saldo).",
+            "example" : "59000"
+          },
+          "primeiraCompraEm" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Data da primeira compra, em UTC. Nula se não houve compra.",
+            "example" : "2025-03-10T17:00:00Z"
+          },
+          "quantidadeDeTransacoes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Número de transações do ativo (compras e vendas).",
+            "example" : 4
+          },
+          "saldo" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Quantidade atual (zero se vendido por inteiro).",
+            "example" : "0.025"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Ticker do ativo.",
+            "example" : "BTC"
+          },
+          "totalComprado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Soma de todas as compras do ativo (quantidade × preço + taxa). Não diminui com as vendas.",
+            "example" : "2950"
+          },
+          "transacoes" : {
+            "type" : "array",
+            "description" : "As transações do ativo, da mais nova para a mais antiga.",
+            "items" : {
+              "$ref" : "#/components/schemas/TransacaoDoUsuario"
+            }
+          },
+          "valorAtual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Valor atual (saldo × cotação). Nulo sem cotação.",
+            "example" : "1625"
+          },
+          "variacao24hPercentual" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Variação da cotação em 24 horas, em percentual. Nula sem cotação.",
+            "example" : "2.35"
+          }
+        }
+      },
       "ErroCampo" : {
         "type" : "object",
         "description" : "Erro de validação associado a um campo da requisição.",
@@ -951,6 +1135,18 @@
             "description" : "PNL não realizado sobre o custo, em percentual. Nulo sem cotação.",
             "example" : "10.16949153"
           },
+          "pnlRealizado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Lucro realizado nas vendas deste ativo, desde a primeira transação (valor recebido líquido − custo da parte vendida). Não depende de cotação.",
+            "example" : "320.5"
+          },
+          "pnlTotal" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "PNL total do ativo (realizado + não realizado). Nulo sem cotação.",
+            "example" : "470.5"
+          },
           "precoAtual" : {
             "type" : [ "string", "null" ],
             "format" : "decimal",
@@ -985,6 +1181,23 @@
             "format" : "decimal",
             "description" : "Variação da cotação nas últimas 24 horas, em percentual. Nula sem cotação.",
             "example" : "2.35"
+          }
+        }
+      },
+      "PosicaoEncerrada" : {
+        "type" : "object",
+        "description" : "Um ativo já vendido por inteiro. Fica no resumo para o PNL histórico não perder o que já foi realizado.",
+        "properties" : {
+          "pnlRealizado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Lucro (ou prejuízo, negativo) realizado nas vendas do ativo.",
+            "example" : "-42.75"
+          },
+          "ticker" : {
+            "type" : "string",
+            "description" : "Ticker do ativo.",
+            "example" : "SOL"
           }
         }
       },
@@ -1064,6 +1277,13 @@
             "description" : "Se alguma cotação faltou ou veio de um valor anterior guardado.",
             "example" : false
           },
+          "encerrados" : {
+            "type" : "array",
+            "description" : "Ativos já vendidos por inteiro, com o lucro realizado de cada um, em ordem de ticker.",
+            "items" : {
+              "$ref" : "#/components/schemas/PosicaoEncerrada"
+            }
+          },
           "moeda" : {
             "type" : "string",
             "description" : "Moeda de todos os valores.",
@@ -1074,6 +1294,18 @@
             "format" : "decimal",
             "description" : "Lucro ou prejuízo não realizado das posições com cotação disponível.",
             "example" : "425.3"
+          },
+          "pnlRealizado" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Lucro realizado de todas as vendas, inclusive dos ativos já vendidos por inteiro (em encerrados). Não depende de cotação.",
+            "example" : "1210.4"
+          },
+          "pnlTotal" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "PNL total histórico: realizado + não realizado. Com cotações parciais, o não realizado das posições sem cotação fica de fora (veja cotacoesParciais).",
+            "example" : "1635.7"
           },
           "valorTotal" : {
             "type" : "string",

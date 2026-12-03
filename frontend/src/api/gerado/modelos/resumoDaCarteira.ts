@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { PosicaoDaCarteira } from './posicaoDaCarteira';
+import type { PosicaoEncerrada } from './posicaoEncerrada';
 
 /**
  * Resumo da carteira pelas cotações atuais. Valores em USDT, como texto decimal.
@@ -22,10 +23,16 @@ export interface ResumoDaCarteira {
   cotacoesAtualizadasEm?: string | null;
   /** Se alguma cotação faltou ou veio de um valor anterior guardado. */
   cotacoesParciais?: boolean;
+  /** Ativos já vendidos por inteiro, com o lucro realizado de cada um, em ordem de ticker. */
+  encerrados?: PosicaoEncerrada[];
   /** Moeda de todos os valores. */
   moeda?: string;
   /** Lucro ou prejuízo não realizado das posições com cotação disponível. */
   pnlNaoRealizado?: string;
+  /** Lucro realizado de todas as vendas, inclusive dos ativos já vendidos por inteiro (em encerrados). Não depende de cotação. */
+  pnlRealizado?: string;
+  /** PNL total histórico: realizado + não realizado. Com cotações parciais, o não realizado das posições sem cotação fica de fora (veja cotacoesParciais). */
+  pnlTotal?: string;
   /** Valor atual das posições com cotação disponível. */
   valorTotal?: string;
   /** Variação estimada da carteira nas últimas 24 horas, em percentual. */

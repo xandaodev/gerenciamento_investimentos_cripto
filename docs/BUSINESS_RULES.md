@@ -98,7 +98,7 @@ PNL não realizado = valor atual - custo da posição
 
 É o lucro ou prejuízo concretizado por meio de uma venda.
 
-O código calcula esse valor durante o processamento de uma venda, mas ele ainda não é armazenado nem incluído nos resumos da carteira.
+Ele é recalculado a cada requisição, pelo replay do histórico (seção 10), e não é gravado no banco. Aparece no resumo do `/api/v1` e no detalhe do ativo (seção 20.1).
 
 ---
 
@@ -561,16 +561,25 @@ Valor recebido = 0,5 × 60.000 = 30.000
 Lucro realizado = 30.000 - 25.000 = 5.000
 ```
 
-### Limitação atual
+Com taxas: comprar 1 BTC a 50.000 com 50 de taxa dá custo de 50.050. Vender 0,5 a 60.000 com 30 de taxa dá valor recebido de 29.970 e custo da parte vendida de 25.025, então o lucro realizado é 4.945.
 
-O valor é calculado em uma variável local, mas depois é descartado.
+### Acúmulo por ativo
 
-Atualmente ele:
+O lucro realizado de cada venda se soma no ativo, desde a primeira transação:
 
-* não é salvo na transação;
-* não é acumulado na carteira;
-* não aparece no resumo;
-* não aparece nas análises.
+```text
+lucro realizado do ativo = soma do lucro realizado de cada venda do ativo
+```
+
+Regras:
+
+* o acúmulo é exato (`BigDecimal`), sem arredondamento, e pode ser negativo (prejuízo);
+* ele continua depois de vender a posição inteira: recomprar o ativo depois começa uma posição nova, mas o realizado anterior fica;
+* ele não depende de cotação: aparece mesmo quando a Binance está fora do ar;
+* ele não é gravado no banco: sai do replay do histórico, como o saldo e o custo. Uma transação alterada ou excluída muda o realizado na próxima requisição;
+* vender tudo pelo mesmo custo dá realizado zero exato, sem resíduo da divisão, porque a venda total leva o custo restante inteiro.
+
+No mesmo replay, cada ativo também acumula o **total comprado** (a soma de quantidade × preço + taxa de todas as compras, que não diminui com as vendas), o **número de transações** e a **data da primeira compra**.
 
 ---
 
@@ -871,7 +880,7 @@ Regras:
 
 O cálculo antigo era compras menos vendas ao preço de venda, chamado de "Patrimônio Total Investido: R$". Ele ficava menor, ou até negativo, depois de uma venda com lucro, e mostrava "R$" para valores em USDT.
 
-O lucro realizado nas vendas ainda não é calculado (item #26 do roadmap).
+O lucro realizado está no resumo do `/api/v1` (seção 20) e no detalhe do ativo (seção 20.1). Ele não é a diferença entre o recebido e o aportado: essa diferença mistura o custo do que ainda está na carteira.
 
 ---
 
@@ -984,6 +993,38 @@ variação em valor = patrimônio atual − patrimônio anterior
 ```
 
 com o patrimônio anterior na mesma escala de 12 casas usada no percentual, e zero quando o patrimônio anterior estimado é zero.
+
+### PNL realizado e total no resumo do `/api/v1`
+
+O `/api/v1/carteira/resumo` também devolve:
+
+| Campo | Regra |
+| --- | --- |
+| `pnlRealizado` | soma do lucro realizado (seção 10) de todos os ativos: os da carteira e os já vendidos por inteiro |
+| `pnlTotal` | `pnlRealizado + pnlNaoRealizado`: o resultado histórico da carteira |
+| `ativos[].pnlRealizado` | o lucro realizado do ativo |
+| `ativos[].pnlTotal` | realizado + não realizado do ativo; nulo sem cotação, porque falta o não realizado |
+| `encerrados` | os ativos com transações e saldo zero, com o `pnlRealizado` de cada um, em ordem de ticker |
+
+Sem a lista de encerrados, um ativo vendido por inteiro sumiria do resumo e levaria junto o lucro realizado dele. Com cotações parciais, o `pnlTotal` inclui todo o realizado, mas só o não realizado das posições com cotação, como o `pnlNaoRealizado` (veja `cotacoesParciais`). O resumo atual (`/carteira/resumo`, lido pelo Carteira Geral) não muda.
+
+## 20.1 Detalhe do ativo
+
+O `GET /api/v1/ativos/{ticker}` devolve um ativo do usuário autenticado:
+
+* saldo, preço médio, custo da posição e total comprado;
+* lucro realizado;
+* cotação, valor atual, PNL não realizado (valor e percentual), PNL total e variação de 24 horas, todos nulos sem cotação;
+* número de transações e data da primeira compra;
+* as transações do ativo, da mais nova para a mais antiga.
+
+Regras:
+
+* o ticker é normalizado como no cadastro (`bitcoin` vira `BTC`) e precisa ter de 1 a 20 letras e números (`400` fora disso);
+* o cálculo é o mesmo do resumo: o replay só das transações do ativo dá o mesmo resultado, porque um ativo não afeta o outro;
+* um ativo já vendido por inteiro também tem detalhe, com saldo, custo e preço médio zero, PNL não realizado zero e o realizado;
+* sem nenhuma transação do ativo, a resposta é `404`, a mesma de um ativo que só outro usuário tem: a resposta nunca revela o histórico de outra conta;
+* como no resumo, uma cotação indisponível não vira zero nem derruba a resposta.
 
 ---
 
@@ -1236,7 +1277,6 @@ A aplicação ainda não possui regras completas para:
 * taxas de saque;
 * taxas cobradas em outra criptomoeda (como BNB): até a importação, o usuário converte o valor para USDT;
 * impostos;
-* lucro realizado acumulado;
 * custo por exchange;
 * transferências entre carteiras;
 * depósitos;

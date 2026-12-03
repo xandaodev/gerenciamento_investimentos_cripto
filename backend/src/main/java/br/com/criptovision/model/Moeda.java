@@ -5,6 +5,7 @@ package br.com.criptovision.model;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 
 public class Moeda {
 
@@ -23,12 +24,26 @@ public class Moeda {
 
     private BigDecimal variacao24h;
 
+    // soma do lucro (ou prejuízo) de cada venda, desde a primeira transação: valor
+    // recebido líquido − custo da parte vendida. Continua depois de vender tudo
+    private BigDecimal lucroRealizado;
+
+    // soma do custo de todas as compras (quantidade × preço + taxa). Não diminui nas vendas
+    private BigDecimal totalComprado;
+
+    private int quantidadeDeTransacoes;
+
+    // data da primeira compra (UTC), ou null se ainda não houve compra
+    private LocalDateTime primeiraCompraEm;
+
     public Moeda(String nome, String ticker){
         this.nome = nome.toLowerCase();
         this.ticker = ticker.toUpperCase();
         this.saldo = BigDecimal.ZERO;
         this.custoTotal = BigDecimal.ZERO;
         this.variacao24h = BigDecimal.ZERO;
+        this.lucroRealizado = BigDecimal.ZERO;
+        this.totalComprado = BigDecimal.ZERO;
     }
 
     //getter e setters
@@ -51,4 +66,24 @@ public class Moeda {
 
     public BigDecimal getVariacao24h(){ return variacao24h; }
     public void setVariacao24h(BigDecimal variacao24h){ this.variacao24h = variacao24h; }
+
+    public BigDecimal getLucroRealizado() { return lucroRealizado; }
+    public BigDecimal getTotalComprado() { return totalComprado; }
+    public int getQuantidadeDeTransacoes() { return quantidadeDeTransacoes; }
+    public LocalDateTime getPrimeiraCompraEm() { return primeiraCompraEm; }
+
+    /** Registra uma compra já aplicada ao saldo e ao custo. */
+    public void registrarCompra(BigDecimal custoDaCompra, LocalDateTime data) {
+        totalComprado = totalComprado.add(custoDaCompra);
+        quantidadeDeTransacoes++;
+        if (primeiraCompraEm == null || (data != null && data.isBefore(primeiraCompraEm))) {
+            primeiraCompraEm = data;
+        }
+    }
+
+    /** Registra uma venda já aplicada ao saldo e ao custo, com o lucro dela. */
+    public void registrarVenda(BigDecimal lucroDaVenda) {
+        lucroRealizado = lucroRealizado.add(lucroDaVenda);
+        quantidadeDeTransacoes++;
+    }
 }

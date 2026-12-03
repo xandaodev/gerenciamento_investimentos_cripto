@@ -88,7 +88,8 @@ O frontend novo usa o `/api/v1`, ao lado das rotas acima, que não mudam. Os cá
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| `GET` | `/api/v1/carteira/resumo` | Resumo com cotações atuais, com o custo exato de cada posição |
+| `GET` | `/api/v1/carteira/resumo` | Resumo com cotações atuais, com o custo exato de cada posição, o PNL realizado e total, e os ativos já vendidos por inteiro (`encerrados`) |
+| `GET` | `/api/v1/ativos/{ticker}` | Detalhe de um ativo: posição, preço médio, custo, total comprado, PNL realizado e não realizado, número de transações, primeira compra e as transações dele (`404` sem histórico) |
 | `GET` | `/api/v1/carteira/totais` | Custo das posições, total aportado e total recebido em vendas |
 | `GET` | `/api/v1/transacoes` | Página do histórico, com filtros por ticker, tipo e período |
 | `POST` | `/api/v1/transacoes` | Registra uma compra ou venda, com taxa (em USDT) e corretora opcionais. A origem (`MANUAL`) é definida pelo servidor |

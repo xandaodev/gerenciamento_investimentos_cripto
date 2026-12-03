@@ -20,6 +20,10 @@ import java.util.List;
  * @param cotacoesAtualizadasEm horário da cotação mais antiga usada, ou null
  * @param cotacoesParciais se alguma cotação faltou ou veio do fallback
  * @param tickersSemCotacao tickers sem cotação nem fallback
+ * @param pnlRealizado lucro realizado de todas as vendas, das posições abertas e das
+ *                     encerradas. Não depende de cotação
+ * @param encerrados ativos já vendidos por inteiro, com o lucro realizado deles, em
+ *                   ordem de ticker: sem eles, o PNL histórico perderia o que já foi vendido
  */
 public record ResumoCalculado(
     BigDecimal valorTotal,
@@ -29,12 +33,27 @@ public record ResumoCalculado(
     List<Posicao> posicoes,
     Instant cotacoesAtualizadasEm,
     boolean cotacoesParciais,
-    List<String> tickersSemCotacao
+    List<String> tickersSemCotacao,
+    BigDecimal pnlRealizado,
+    List<PosicaoEncerrada> encerrados
 ) {
 
     public ResumoCalculado {
         posicoes = List.copyOf(posicoes);
         tickersSemCotacao = List.copyOf(tickersSemCotacao);
+        encerrados = List.copyOf(encerrados);
+    }
+
+    /**
+     * PNL total histórico: o realizado mais o não realizado das posições com cotação.
+     * Com cotações parciais, o não realizado das posições sem cotação fica de fora.
+     */
+    public BigDecimal pnlTotal() {
+        return pnlRealizado.add(pnlNaoRealizado);
+    }
+
+    /** Um ativo sem saldo que já teve transações, com o lucro realizado dele. */
+    public record PosicaoEncerrada(String ticker, BigDecimal pnlRealizado) {
     }
 
     /**
@@ -52,6 +71,7 @@ public record ResumoCalculado(
      * @param variacao24h variação da cotação em 24 horas, em percentual, ou null
      * @param cotacaoDesatualizada se a cotação veio do fallback
      * @param cotacaoAtualizadaEm horário da cotação, ou null
+     * @param pnlRealizado lucro realizado nas vendas deste ativo, desde o início
      */
     public record Posicao(
         String ticker,
@@ -64,11 +84,17 @@ public record ResumoCalculado(
         BigDecimal pnlPercentual,
         BigDecimal variacao24h,
         boolean cotacaoDesatualizada,
-        Instant cotacaoAtualizadaEm
+        Instant cotacaoAtualizadaEm,
+        BigDecimal pnlRealizado
     ) {
 
         public boolean cotacaoDisponivel() {
             return precoAtual != null;
+        }
+
+        /** Realizado + não realizado; null sem cotação, porque falta o não realizado. */
+        public BigDecimal pnlTotal() {
+            return pnlNaoRealizado == null ? null : pnlRealizado.add(pnlNaoRealizado);
         }
     }
 }

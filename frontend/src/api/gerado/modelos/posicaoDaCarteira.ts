@@ -31,6 +31,13 @@ export interface PosicaoDaCarteira {
      * @nullable
      */
   pnlPercentual?: string | null;
+  /** Lucro realizado nas vendas deste ativo, desde a primeira transação (valor recebido líquido − custo da parte vendida). Não depende de cotação. */
+  pnlRealizado?: string;
+  /**
+     * PNL total do ativo (realizado + não realizado). Nulo sem cotação.
+     * @nullable
+     */
+  pnlTotal?: string | null;
   /**
      * Cotação atual. Nula sem cotação.
      * @nullable
