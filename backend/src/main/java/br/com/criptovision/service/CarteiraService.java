@@ -14,6 +14,7 @@ import br.com.criptovision.exception.SaldoInsuficienteException;
 import br.com.criptovision.exception.SemSaldoParaSimularException;
 import br.com.criptovision.exception.TransacaoNaoEncontradaException;
 import br.com.criptovision.model.*;
+import br.com.criptovision.patrimonio.repository.SnapshotPatrimonioRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
 import org.springframework.data.domain.Page;
@@ -78,6 +79,7 @@ public class CarteiraService {
     private final TransacaoRepository transacaoRepo;
     private final UsuarioRepository usuarioRepo;
     private final CotacaoService cotacaoService;
+    private final SnapshotPatrimonioRepository snapshotRepo;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -85,12 +87,14 @@ public class CarteiraService {
         TransacaoRepository transacaoRepo,
         UsuarioRepository usuarioRepo,
         CotacaoService cotacaoService,
+        SnapshotPatrimonioRepository snapshotRepo,
         PlatformTransactionManager transactionManager,
         Clock clock
     ) {
         this.transacaoRepo = transacaoRepo;
         this.usuarioRepo = usuarioRepo;
         this.cotacaoService = cotacaoService;
+        this.snapshotRepo = snapshotRepo;
         this.transactionTemplate =
             new TransactionTemplate(transactionManager);
         this.clock = clock;
@@ -281,29 +285,48 @@ public class CarteiraService {
         Carteira carteira,
         List<Transacao> historico
     ) {
+        for (Transacao transacao : ordenarCronologicamente(historico)) {
+            aplicarNaCarteira(carteira, transacao);
+        }
+    }
+
+    /**
+     * Uma cópia do histórico na ordem do replay: por data e, na mesma data, por id. A
+     * lista recebida não é alterada.
+     */
+    public static List<Transacao> ordenarCronologicamente(List<Transacao> historico) {
         List<Transacao> historicoOrdenado = new ArrayList<>(historico);
         historicoOrdenado.sort(ORDEM_CRONOLOGICA);
+        return historicoOrdenado;
+    }
 
-        for (Transacao transacao : historicoOrdenado) {
-            try {
-                String ticker = TickerNormalizer.normalizar(
-                    transacao.getTicker()
-                );
-                Moeda moeda = carteira.obterMoeda(ticker, ticker);
+    /**
+     * Um passo do replay: aplica a transação à moeda dela na carteira, com o ticker
+     * normalizado. Quem chama aplica as transações na ordem de
+     * {@link #ordenarCronologicamente}; a série do patrimônio usa isto para avaliar a
+     * carteira dia a dia, numa passada só.
+     *
+     * @throws HistoricoInconsistenteException se a transação não couber no histórico
+     */
+    public void aplicarNaCarteira(Carteira carteira, Transacao transacao) {
+        try {
+            String ticker = TickerNormalizer.normalizar(
+                transacao.getTicker()
+            );
+            Moeda moeda = carteira.obterMoeda(ticker, ticker);
 
-                processarTransacao(moeda, transacao, false);
-            } catch (RuntimeException e) {
-                String tipo = transacao.getTipo() == null
-                    ? null
-                    : transacao.getTipo().name();
+            processarTransacao(moeda, transacao, false);
+        } catch (RuntimeException e) {
+            String tipo = transacao.getTipo() == null
+                ? null
+                : transacao.getTipo().name();
 
-                throw new HistoricoInconsistenteException(
-                    transacao.getId(),
-                    transacao.getTicker(),
-                    tipo,
-                    e
-                );
-            }
+            throw new HistoricoInconsistenteException(
+                transacao.getId(),
+                transacao.getTicker(),
+                tipo,
+                e
+            );
         }
     }
 
@@ -723,12 +746,18 @@ public class CarteiraService {
     }
 
 
-    // executa a ação numa transação que começa bloqueando a linha do usuário.
-    // assim, criação, alteração e exclusão do mesmo usuário rodam uma de cada vez
-    // e cada uma valida o histórico já com as mudanças das anteriores.
-    // o bloqueio precisa ser a primeira consulta da transação: no MySQL (REPEATABLE READ)
-    // o snapshot de leitura é criado na primeira leitura comum, que então ocorre depois do bloqueio
-    private <T> T executarComHistoricoBloqueado(
+    /**
+     * Executa a ação numa transação que começa bloqueando a linha do usuário. Assim,
+     * criação, alteração e exclusão do mesmo usuário rodam uma de cada vez, e cada uma
+     * valida o histórico já com as mudanças das anteriores. A série do patrimônio
+     * calcula e grava os snapshots sob o mesmo bloqueio, para nunca gravar um dia
+     * calculado com um histórico que outra requisição está mudando.
+     *
+     * <p>O bloqueio precisa ser a primeira consulta da transação: no MySQL (REPEATABLE
+     * READ), o snapshot de leitura é criado na primeira leitura comum, que então ocorre
+     * depois do bloqueio. Nenhuma chamada HTTP pode acontecer dentro da ação.
+     */
+    public <T> T executarComHistoricoBloqueado(
         Usuario usuario,
         Supplier<T> acao
     ) {
@@ -791,6 +820,7 @@ public class CarteiraService {
         Usuario usuario
     ) {
         Transacao transacaoExistente = buscarTransacaoPorId(id, usuario);
+        LocalDateTime dataAnterior = transacaoExistente.getData();
 
         transacaoCandidata.setTicker(tickerNormalizado);
 
@@ -872,6 +902,9 @@ public class CarteiraService {
             transacaoCandidata.getCorretora()
         );
 
+        // a transação sai do dia antigo e entra no novo: vale o mais antigo dos dois
+        invalidarSnapshots(usuario, dataAnterior, transacaoCandidata.getData());
+
         return transacaoRepo.save(transacaoExistente);
     }
 
@@ -904,7 +937,23 @@ public class CarteiraService {
                 + " tornaria o histórico inconsistente."
         );
 
+        invalidarSnapshots(usuario, transacaoExistente.getData());
         transacaoRepo.delete(transacaoExistente);
+    }
+
+    /**
+     * Apaga os snapshots do patrimônio a partir do dia (UTC) mais antigo entre as datas:
+     * o fechamento desse dia e o de todos os seguintes mudam com a transação (decisão E).
+     * Roda dentro do {@link #executarComHistoricoBloqueado}, na mesma transação da
+     * mudança, então um erro desfaz as duas. Uma data nula (transação antiga sem data)
+     * fica depois de todos os dias, como no replay, e não invalida nada.
+     */
+    private void invalidarSnapshots(Usuario usuario, LocalDateTime... datas) {
+        Arrays.stream(datas)
+            .filter(Objects::nonNull)
+            .map(LocalDateTime::toLocalDate)
+            .min(Comparator.naturalOrder())
+            .ifPresent(desde -> snapshotRepo.excluirAPartirDe(usuario.getId(), desde));
     }
 
 
@@ -958,6 +1007,7 @@ public class CarteiraService {
 
             // para uma entidade nova, o save persiste e preenche o id na própria instância
             transacaoRepo.save(novaTransacao);
+            invalidarSnapshots(usuario, novaTransacao.getData());
             return novaTransacao;
         });
     }

@@ -179,7 +179,7 @@ Os registros das sessões ficam no banco até 7 dias depois do prazo máximo de 
 Os direitos do titular da LGPD (art. 18) funcionam pela própria conta:
 
 - `GET /conta/exportacao` devolve, num arquivo JSON, todos os dados guardados sobre o usuário: o login, todas as transações, em ordem cronológica, e os registros das sessões do frontend (quando cada token foi criado, até quando valia, quando foi trocado e quando a sessão foi encerrada), com as datas em UTC. O hash da senha, a versão dos tokens e os hashes dos tokens de renovação não entram;
-- `POST /conta/exclusao` exclui a conta, de forma definitiva, depois de conferir a senha atual. Todas as transações e sessões saem junto, todos os tokens deixam de valer e o login fica livre para um novo cadastro. Um token da conta excluída não abre a conta nova, mesmo com o login igual, porque ele carrega o ID da conta. A exclusão não pode ser desfeita: o usuário deve exportar os dados antes, se quiser guardá-los;
+- `POST /conta/exclusao` exclui a conta, de forma definitiva, depois de conferir a senha atual. Todas as transações, sessões e snapshots do patrimônio saem junto, todos os tokens deixam de valer e o login fica livre para um novo cadastro. Um token da conta excluída não abre a conta nova, mesmo com o login igual, porque ele carrega o ID da conta. A exclusão não pode ser desfeita: o usuário deve exportar os dados antes, se quiser guardá-los;
 - uma senha errada na exclusão responde `400`, não apaga nada e conta como falha de login, como na troca de senha;
 - os backups cifrados que ainda contêm a conta expiram em até 14 dias no servidor e 30 dias no bucket. Esse prazo é informado na política de privacidade (`docs/POLITICA_DE_PRIVACIDADE.md`, ainda em rascunho).
 
@@ -1067,6 +1067,57 @@ O CriptoVision guarda o preço de fechamento de cada ativo em uso, por dia, para
 
 ---
 
+## 22.3 Evolução do patrimônio
+
+O gráfico de evolução do patrimônio (`GET /api/v1/carteira/evolucao`) mostra, em cada ponto, o **valor** da carteira e o **custo** das posições naquele momento.
+
+### Pontos
+
+* **24H e 7D:** um ponto por hora (24 ou 168), no fim de cada hora, até a última hora cheia (decisão AJ);
+* **30D, 1A e Tudo:** um ponto por dia UTC (decisão AK), no fim do dia: o dia 02/12 vale às 00h00 UTC de 03/12, que são 21h de 02/12 em Brasília. 30D e 1A cobrem os 30 ou 365 dias antes de hoje; o Tudo começa no dia da primeira transação;
+* **o último ponto é agora**, pelas cotações ao vivo, com as mesmas regras do resumo (seção 20);
+* a série nunca começa antes da primeira transação: não há pontos zerados de antes de o usuário ter qualquer ativo. Sem transações, a série não tem pontos.
+
+### Valor e custo de um ponto
+
+```text
+valor = Σ (saldo do ativo no momento × preço do ativo no momento)
+custo = Σ custo da posição de cada ativo no momento (seção 2, "Custo da posição")
+```
+
+O saldo e o custo saem do mesmo replay do resumo, só com as transações anteriores ao momento do ponto: uma transação às 10h30 conta a partir do ponto das 11h. O preço é:
+
+* no ponto de um dia, o fechamento diário do ativo (seção 22.2);
+* no ponto de uma hora, o fechamento da vela de 1h da Binance que termina naquele momento;
+* no ponto de agora, a cotação atual;
+* para o USDT, sempre 1.
+
+Os valores são guardados e devolvidos com até 18 casas decimais (`HALF_UP`).
+
+### Ponto estimado (decisão AF)
+
+Um ativo com saldo que **não tem preço** num ponto (antes de o par ser listado na Binance, um dia cujo preço ainda não foi carregado, a Binance fora do ar ou um par que ela não tem) entra pelo **preço da última transação do usuário nesse ativo** até aquele momento, e o ponto vem marcado como `estimado`. Um ativo nunca entra no valor como zero.
+
+### Snapshots (decisão E)
+
+O fechamento de cada dia de um usuário fica guardado (`snapshots_patrimonio`), com o valor, o custo e o que entrou em compras (quantidade × preço + taxa) e saiu em vendas (quantidade × preço − taxa) naquele dia, para a comparação com TWR da etapa 3.1. É uma cópia de trabalho, nunca a fonte da verdade:
+
+* criar, editar ou excluir uma transação apaga os snapshots **a partir do dia afetado**: o da transação criada ou excluída e, na edição, o mais antigo entre o dia antigo e o novo. A próxima leitura calcula esses dias de novo;
+* só é guardado o dia em que todos os ativos tinham preço: um dia estimado é calculado de novo a cada leitura, até o preço chegar;
+* o dia de hoje e os pontos por hora nunca são guardados.
+
+Recalcular todos os snapshots a partir das transações dá sempre o mesmo resultado que o guardado.
+
+### Em reais
+
+Em BRL, cada ponto é convertido pela **PTAX de venda da data dele em Brasília** (seção 26): a do boletim daquele dia ou a do último anterior (fim de semana, feriado, ou hoje antes da publicação). O custo em reais é o custo em USDT convertido pela PTAX do ponto, e não o que foi pago em reais na compra. Sem nenhuma PTAX para alguma data da série, a resposta é `503`. Em USD, os valores são os em USDT, sem conversão.
+
+### Privacidade
+
+Os snapshots são derivados das transações: saem com a conta, mas não entram na exportação, que já traz as transações de onde eles vêm.
+
+---
+
 ## 23. Simulação de DCA
 
 A simulação de DCA calcula o efeito de um novo aporte no preço médio da carteira do usuário autenticado.
@@ -1274,7 +1325,7 @@ com 8 casas decimais e `HALF_UP`. Sem boletim anterior, a variação é nula;
 * **O dia do boletim** é o de Brasília. Às 22h de Brasília, que já é o dia seguinte em UTC, "hoje" ainda é o dia de Brasília;
 * **Valores exatos:** compra e venda são gravadas como vêm do Banco Central (até 5 casas na API Olinda), sem arredondar e sem passar por `double`;
 * **Falha da fonte:** nada é apagado, e a API segue com o último boletim gravado. Sem nenhum boletim gravado ainda (a primeira carga, desde 2009, roda em segundo plano na primeira subida), a consulta responde `503`. Nunca se usa uma taxa zero ou inventada no lugar da que falta;
-* **Histórico:** fica gravado desde 2009 (antes da primeira data de transação aceita, 2009-01-03), para a série em BRL e o IR.
+* **Histórico:** fica gravado desde 2009 (antes da primeira data de transação aceita, 2009-01-03), para a série em BRL (seção 22.3) e o IR.
 
 ---
 
@@ -1325,7 +1376,7 @@ A aplicação ainda não possui regras completas para:
 * rendimentos;
 * airdrops;
 * compras em reais;
-* conversão cambial histórica dos valores (a PTAX histórica já fica gravada, seção 26; a conversão entra na série em BRL da etapa 2.4e e no IR);
+* conversão cambial histórica dos valores além da série do patrimônio (a série em BRL já usa a PTAX de cada data, seção 22.3; o custo em reais pago em cada compra fica para o IR);
 * múltiplas carteiras para um mesmo usuário.
 
 Esses recursos deverão ser definidos antes de serem implementados.

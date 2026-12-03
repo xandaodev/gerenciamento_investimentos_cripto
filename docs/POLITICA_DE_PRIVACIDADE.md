@@ -8,7 +8,7 @@
 > - A seção "Notas para a revisão", no fim, lista o que ainda precisa ser decidido. Ela não faz parte do texto final.
 > - Ao publicar, remova este aviso e as notas, e preencha a versão e a data abaixo.
 >
-> Rascunho escrito a partir do comportamento da API em 2026-11-27 (item #10 do ROADMAP) e atualizado em 2026-12-02 com a sessão do aplicativo (cookie de sessão e registros das sessões) e em 2026-12-03 com o Banco Central como fonte do câmbio (sem dados pessoais) e com a taxa, a corretora e a origem das transações.
+> Rascunho escrito a partir do comportamento da API em 2026-11-27 (item #10 do ROADMAP) e atualizado em 2026-12-02 com a sessão do aplicativo (cookie de sessão e registros das sessões) e em 2026-12-03 com o Banco Central como fonte do câmbio (sem dados pessoais), com a taxa, a corretora e a origem das transações e com o histórico diário do patrimônio, calculado a partir das transações.
 
 # Política de Privacidade do CriptoVision
 
@@ -33,6 +33,7 @@ A tabela mostra cada dado que o CriptoVision guarda ou usa, com a finalidade, a 
 | **Login** (nome de usuário escolhido por você) | Identificar a sua conta e permitir o acesso | Execução de contrato (art. 7º, V) | Enquanto a conta existir. Apagado na exclusão da conta e, nos backups, em até 30 dias (seção 6) |
 | **Senha**, guardada só como hash (bcrypt) | Autenticar o acesso. A senha em si nunca é guardada nem registrada em log | Execução de contrato (art. 7º, V) | Igual ao login |
 | **Transações**: ativo, tipo (compra ou venda), quantidade, preço unitário, taxa, data, a corretora (se você a informar) e a origem do lançamento (manual ou importado) | Calcular a carteira, o preço médio, o resultado (PNL), os totais e as simulações que você pede | Execução de contrato (art. 7º, V) | Igual ao login |
+| **Histórico diário do patrimônio**: o valor da carteira, o custo das posições e o total comprado e vendido no fim de cada dia, calculados a partir das suas transações e dos preços de mercado | Mostrar o gráfico da evolução do patrimônio sem recalcular todo o histórico a cada acesso | Execução de contrato (art. 7º, V) | É uma cópia de trabalho, refeita a partir das transações: os dias seguintes a uma transação criada, editada ou excluída são apagados e calculados de novo. Apagado na exclusão da conta. Não entra na exportação, porque é derivado das transações, que entram |
 | **Versão das sessões**, um contador interno | Encerrar as sessões de todos os dispositivos no logout e na troca de senha | Execução de contrato (art. 7º, V) | Igual ao login |
 | **Token de acesso** (JWT) | Manter a sessão aberta. Ele fica no seu dispositivo, não no servidor. No aplicativo, fica só na memória da página, nunca gravado no navegador | Execução de contrato (art. 7º, V) | No aplicativo, expira em 10 minutos e é trocado por outro enquanto a sessão durar. Pela API direta, expira em 2 horas. Em ambos, deixa de valer antes no logout geral ou na troca de senha |
 | **Cookie da sessão** (`__Secure-cv_refresh`), com um código aleatório | Manter você conectado no aplicativo sem pedir a senha a cada 10 minutos. Ele não identifica você fora do CriptoVision e não é lido por nenhum script da página | Execução de contrato (art. 7º, V) | Fica no seu navegador por até 7 dias sem uso e no máximo 30 dias desde o login. É apagado ao sair |
@@ -44,7 +45,7 @@ A tabela mostra cada dado que o CriptoVision guarda ou usa, com a finalidade, a 
 | --- | --- | --- | --- |
 | **Endereço IP e login** usados nas tentativas de login, cadastro, troca de senha e exclusão de conta | Bloquear ataques de força bruta (tentativas de adivinhar senhas ou de criar contas em massa) | Legítimo interesse (art. 7º, IX), para a segurança exigida pelo art. 46 | Só em memória, por no máximo 1 hora (a maior janela de bloqueio). Perdidos quando o servidor reinicia |
 | **Registros técnicos (logs)**: IP e login quando um bloqueio acontece, rota acessada, identificador da requisição, horário e erros | Investigar falhas e incidentes de segurança e manter o serviço funcionando | Legítimo interesse (art. 7º, IX) | Os logs são sobrescritos por tamanho, até 50 MB por serviço. `[DEFINIR um prazo máximo em dias; veja a nota sobre o Marco Civil]` |
-| **Cópias de segurança (backups)** do banco: login, hash da senha, transações e registros das sessões | Recuperar o serviço e os seus dados numa falha ou num incidente | Legítimo interesse (art. 7º, IX), para a segurança exigida pelo art. 46 | 14 dias no servidor e 30 dias no armazenamento externo. Os backups são cifrados antes de sair do servidor |
+| **Cópias de segurança (backups)** do banco: login, hash da senha, transações, histórico diário do patrimônio e registros das sessões | Recuperar o serviço e os seus dados numa falha ou num incidente | Legítimo interesse (art. 7º, IX), para a segurança exigida pelo art. 46 | 14 dias no servidor e 30 dias no armazenamento externo. Os backups são cifrados antes de sair do servidor |
 
 ### 2.3 Dados de funcionalidades planejadas
 
@@ -107,7 +108,7 @@ Num incidente de segurança que possa trazer risco ou dano relevante, avisaremos
 
 Você pode excluir a sua conta a qualquer momento, pelo aplicativo (`[NOME DA OPÇÃO NO FRONTEND, como "Excluir conta"]`) ou pela API (`POST /conta/exclusao`), confirmando a senha atual. A exclusão:
 
-- é **imediata e definitiva** no banco de dados: a conta, todas as transações e os registros das sessões são apagados, e o seu login fica livre para um novo cadastro;
+- é **imediata e definitiva** no banco de dados: a conta, todas as transações, o histórico diário do patrimônio e os registros das sessões são apagados, e o seu login fica livre para um novo cadastro;
 - encerra todas as sessões;
 - alcança os **backups** quando eles expiram: em até 14 dias no servidor e 30 dias no armazenamento externo. Até lá, eles continuam cifrados e só seriam usados para recuperar o serviço numa falha. Se um backup anterior à exclusão for restaurado nesse período, a conta pode voltar com ele. `[DEFINIR como as exclusões são reaplicadas; veja as notas]`;
 - não apaga de imediato os logs técnicos, que são sobrescritos no prazo da seção 2.2.
@@ -120,7 +121,7 @@ A LGPD (art. 18) garante os direitos abaixo. Os principais funcionam direto no a
 
 | Direito | Como exercer |
 | --- | --- |
-| Confirmação de que tratamos os seus dados e acesso a eles | Exporte os seus dados: `[NOME DA OPÇÃO NO FRONTEND]` ou `GET /conta/exportacao`. O arquivo traz a conta, todas as transações e os registros das sessões |
+| Confirmação de que tratamos os seus dados e acesso a eles | Exporte os seus dados: `[NOME DA OPÇÃO NO FRONTEND]` ou `GET /conta/exportacao`. O arquivo traz a conta, todas as transações e os registros das sessões. O histórico diário do patrimônio não entra, porque é calculado a partir das transações |
 | Portabilidade | A mesma exportação, num arquivo JSON estruturado, que pode ser lido por outros sistemas |
 | Correção | Edite ou apague as transações no aplicativo, e troque a senha a qualquer momento. Para corrigir o login, escreva para o contato da seção 1 |
 | Eliminação | Exclua a conta (seção 6) |

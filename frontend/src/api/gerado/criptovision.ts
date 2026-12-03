@@ -32,7 +32,9 @@ import type {
   DadosDaNovaConta,
   DadosDaTransacao,
   DetalheDoAtivo,
+  EvolucaoDoPatrimonio,
   ListarTransacoesParams,
+  ObterEvolucaoParams,
   ObterVelasParams,
   PaginaDeTransacoes,
   ProblemaApi,
@@ -431,6 +433,127 @@ export function useObterCambioUsdBrl<TData = Awaited<ReturnType<typeof obterCamb
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getObterCambioUsdBrlQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getObterEvolucaoUrl = (params?: ObterEvolucaoParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/carteira/evolucao?${stringifiedParams}` : `/api/v1/carteira/evolucao`
+}
+
+/**
+ * A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.
+ * @summary Obter a evolução do patrimônio
+ */
+export const obterEvolucao = async (params?: ObterEvolucaoParams, options?: Parameters<typeof clienteHttp>[1]): Promise<EvolucaoDoPatrimonio> => {
+
+  return clienteHttp<EvolucaoDoPatrimonio>(getObterEvolucaoUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getObterEvolucaoQueryKey = (params?: ObterEvolucaoParams,) => {
+    return [
+    `/api/v1/carteira/evolucao`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getObterEvolucaoQueryOptions = <TData = Awaited<ReturnType<typeof obterEvolucao>>, TError = ErrorType<ProblemaApi>>(params?: ObterEvolucaoParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterEvolucao>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObterEvolucaoQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obterEvolucao>>> = ({ signal }) => obterEvolucao(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obterEvolucao>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObterEvolucaoQueryResult = NonNullable<Awaited<ReturnType<typeof obterEvolucao>>>
+export type ObterEvolucaoQueryError = ErrorType<ProblemaApi>
+
+
+/**
+ * A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.
+ * @summary Obter a evolução do patrimônio
+ */
+export function useObterEvolucao<TData = Awaited<ReturnType<typeof obterEvolucao>>, TError = ErrorType<ProblemaApi>>(
+ params: undefined |  ObterEvolucaoParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterEvolucao>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterEvolucao>>,
+          TError,
+          Awaited<ReturnType<typeof obterEvolucao>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.
+ * @summary Obter a evolução do patrimônio
+ */
+export function useObterEvolucao<TData = Awaited<ReturnType<typeof obterEvolucao>>, TError = ErrorType<ProblemaApi>>(
+ params?: ObterEvolucaoParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterEvolucao>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterEvolucao>>,
+          TError,
+          Awaited<ReturnType<typeof obterEvolucao>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.
+ * @summary Obter a evolução do patrimônio
+ */
+export function useObterEvolucao<TData = Awaited<ReturnType<typeof obterEvolucao>>, TError = ErrorType<ProblemaApi>>(
+ params?: ObterEvolucaoParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterEvolucao>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.
+ * @summary Obter a evolução do patrimônio
+ */
+export function useObterEvolucao<TData = Awaited<ReturnType<typeof obterEvolucao>>, TError = ErrorType<ProblemaApi>>(
+ params?: ObterEvolucaoParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterEvolucao>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObterEvolucaoQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

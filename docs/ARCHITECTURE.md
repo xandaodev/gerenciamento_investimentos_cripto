@@ -116,6 +116,14 @@ br.com.criptovision
 ├── exception
 ├── model
 ├── observabilidade
+├── patrimonio
+│   ├── model
+│   ├── repository
+│   └── service
+├── precos
+│   ├── model
+│   ├── repository
+│   └── service
 ├── repository
 ├── security
 └── service
@@ -174,6 +182,14 @@ Contém o fechamento diário de cada ativo em uso (seção 9.2).
 * `PrecosDiariosService`: a carga das velas diárias desde a primeira transação de cada ticker, em blocos de 1.000 dias, idempotente, e a leitura dos fechamentos de um período;
 * `AtualizacaoDosPrecosDiarios`: o agendamento (00h10 UTC) e a execução na subida, com o log e a métrica;
 * `PrecoDiario` (entidade da tabela `precos_diarios`, com a chave `ticker` + `data`), `TickerEmUso` e `PrecoDiarioRepository`.
+
+### `patrimonio`
+
+Contém os snapshots e a série do gráfico de evolução do patrimônio (seção 9.3).
+
+* `EvolucaoDoPatrimonioService`: a série de um período, com os dias dos snapshots (os que faltam, calculados e gravados com o usuário bloqueado), as horas pelas velas de 1h e o ponto ao vivo, em USDT ou em BRL;
+* `SnapshotPatrimonio` (entidade da tabela `snapshots_patrimonio`, com a chave `usuario_id` + `data`) e `SnapshotPatrimonioRepository`, com a invalidação a partir de um dia e a exclusão da conta;
+* `PeriodoDaEvolucao`, `MoedaDaEvolucao`, `PontoDoPatrimonio` e `EvolucaoDoPatrimonio`.
 
 ### `cambio`
 
@@ -489,9 +505,10 @@ V7__cria_sessoes_refresh.sql             tabela sessoes_refresh (sessão do fron
 V8__cria_cambio_ptax.sql                 tabela cambio_ptax (PTAX de fechamento, uma linha por dia útil)
 V9__adiciona_taxa_corretora_e_origem.sql taxa, corretora e origem em transacoes
 V10__cria_precos_diarios.sql             tabela precos_diarios (fechamento por ticker e dia UTC)
+V11__cria_snapshots_patrimonio.sql       tabela snapshots_patrimonio (fechamento da carteira por usuário e dia UTC)
 ```
 
-O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`, os tipos, padrões e o `CHECK` da V9, no `MigracoesMysqlIT`, e a chave e o `CHECK` da V10, no `PrecosDiariosMysqlIT`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
+O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`, os tipos, padrões e o `CHECK` da V9, no `MigracoesMysqlIT`, a chave e o `CHECK` da V10, no `PrecosDiariosMysqlIT`, e os tipos, a chave, o `CASCADE` e o `CHECK` da V11, no `SnapshotsMysqlIT`. A entidade `SnapshotPatrimonio` tem uma associação só de leitura com o `Usuario`, com `@OnDelete(CASCADE)`, só para o schema do H2 dos testes ter a mesma FK. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
 
 O Hibernate apenas valida o schema criado pelo Flyway:
 
@@ -661,9 +678,9 @@ O `ContaController` (`/conta`) atende os direitos do titular da LGPD. A polític
 * `POST /conta/exclusao` recebe `{"senhaAtual": "..."}` e exclui a conta de forma definitiva. É um `POST`, e não um `DELETE`, porque leva corpo. O `ContaService`:
     1. bloqueia o usuário com `bloquearPorId` (`SELECT ... FOR UPDATE`, a primeira consulta, como nas operações de transação);
     2. confere a senha;
-    3. apaga as transações e as sessões, cada uma num único `DELETE` (`excluirTodasDoUsuario`), e depois o usuário.
+    3. apaga as transações, as sessões e os snapshots do patrimônio, cada um num único `DELETE` (`excluirTodasDoUsuario` e `excluirTodosDoUsuario`), e depois o usuário.
 
-  As FKs com `ON DELETE CASCADE` (V5 e V7) garantem o mesmo numa exclusão feita direto no banco. A senha errada responde `400` e conta como falha de login na `ProtecaoForcaBruta`, como na troca de senha. O log registra só o ID da conta excluída, nunca o login.
+  Os snapshots não entram na exportação: são derivados das transações, que entram (seção 9.3). As FKs com `ON DELETE CASCADE` (V5, V7 e V11) garantem o mesmo numa exclusão feita direto no banco. A senha errada responde `400` e conta como falha de login na `ProtecaoForcaBruta`, como na troca de senha. O log registra só o ID da conta excluída, nunca o login.
 
 Uma requisição que já estava em andamento quando a conta foi excluída, como uma transação esperando o bloqueio, não encontra mais o usuário no `bloquearPorId`. Ela recebe `ContaInexistenteException` e responde `401`, como um token de conta inexistente. Antes, isso virava um `IllegalStateException` e um `500`.
 
@@ -809,6 +826,8 @@ O bloqueio é a primeira consulta da transação. No MySQL (isolamento `REPEATAB
 A validação do ticker na Binance é feita antes de a transação começar, para que uma chamada HTTP lenta não mantenha o bloqueio nem uma conexão do banco ocupada.
 
 O bloqueio vale por usuário: operações de usuários diferentes continuam paralelas.
+
+As três operações também apagam, dentro da mesma transação, os snapshots do patrimônio a partir do dia (UTC) afetado: o da nova transação, o da excluída ou, na atualização, o mais antigo entre o dia antigo e o novo (decisão E). Se a validação recusar a mudança, o rollback desfaz também essa limpeza. A leitura da série calcula e grava os dias que faltam com o mesmo bloqueio (seção 9.3), então nunca grava um dia calculado com um histórico que uma escrita está mudando.
 
 ### Criação
 
@@ -1138,7 +1157,7 @@ fechamento  DECIMAL(38, 18)  CHECK > 0
 
 **Agendamento (`AtualizacaoDosPrecosDiarios`).** Na subida da API, em segundo plano pelo `TaskScheduler` (`precos.atualizar-na-subida`, `PRECOS_ATUALIZAR_NA_SUBIDA`, padrão `true`), e todo dia às 00h10 UTC (`precos.atualizacao-cron`, `0 10 0 * * *`), quando a vela de ontem já fechou. Cada execução conta em `criptovision.precos.atualizacao` (`resultado` `sucesso` ou `falha`); um erro inesperado também vai para `criptovision.erros.internos`.
 
-**Leitura.** `PrecosDiariosService.fechamentosEntre(ticker, de, ate)` devolve um `NavigableMap` de data para fechamento, sem os dias sem preço. Nenhum endpoint lê a tabela ainda: ela é a base da 2.4e.
+**Leitura.** `PrecosDiariosService.fechamentosEntre(ticker, de, ate)` devolve um `NavigableMap` de data para fechamento, sem os dias sem preço. Quem lê é a série do patrimônio (seção 9.3), ao calcular os dias que ainda não viraram snapshot.
 
 ```properties
 precos.atualizar-na-subida=${PRECOS_ATUALIZAR_NA_SUBIDA:true}
@@ -1146,6 +1165,48 @@ precos.atualizacao-cron=0 10 0 * * *
 ```
 
 Os dois perfis de teste desligam a execução da subida e a agendada (`precos.atualizacao-cron=-`).
+
+## 9.3 Evolução do patrimônio
+
+`GET /api/v1/carteira/evolucao?periodo=24H|7D|30D|1A|TUDO&moeda=USD|BRL` (padrões `30D` e `USD`) devolve a série do gráfico de patrimônio: pontos `{ instante, valor, custo, estimado }`, do mais antigo ao de agora. `valor` é o saldo de cada ativo naquele momento × o preço dele, e `custo` é o custo das posições naquele momento (o mesmo `custoTotal` do replay). As regras de negócio estão na seção 22.3 do `BUSINESS_RULES.md`; aqui fica o funcionamento.
+
+**Snapshots (`snapshots_patrimonio`, V11).** O fechamento de cada dia UTC da carteira de um usuário, em USDT:
+
+```text
+usuario_id  BIGINT           parte da chave, FK para usuarios com ON DELETE CASCADE
+data        DATE             parte da chave (o dia UTC)
+valor       DECIMAL(38, 18)  saldo × fechamento do dia, somado
+custo       DECIMAL(38, 18)  custo das posições no fim do dia
+compras     DECIMAL(38, 18)  o que entrou no dia em compras (quantidade × preço + taxa)
+vendas      DECIMAL(38, 18)  o que saiu no dia em vendas (quantidade × preço − taxa)
+```
+
+O `CHECK` recusa valores negativos. `compras` e `vendas` ficam prontos para o TWR da 3.1. Os valores são arredondados a 18 casas (`HALF_UP`), a escala da coluna: o produto exato de um saldo de 18 casas por um preço de 18 casas teria 36. Os pontos que não vêm do banco recebem o mesmo arredondamento, para o valor de um dia não depender de ele estar no cache.
+
+É um cache (decisão E): tudo sai das transações e de `precos_diarios`, que nunca mudam um dia já gravado. Por isso:
+
+* criar, editar ou excluir uma transação apaga os snapshots a partir do dia afetado (seção 7);
+* só é gravado o dia em que todos os ativos com saldo tinham preço diário. Um dia estimado (sem preço, decisão AF) não é gravado e é recalculado a cada leitura: o preço dele ainda pode chegar, numa carga atrasada ou depois de uma transação retroativa. Com isso, a carga dos preços diários não precisa invalidar nada. O plano previa uma coluna `estimado` na tabela; ela saiu, porque nenhum snapshot gravado seria estimado;
+* o dia de hoje nunca é gravado: o último ponto é o ao vivo;
+* não há job diário: os dias que faltam são calculados na leitura.
+
+**Dias (30D, 1A e Tudo).** O período começa 30 ou 365 dias antes de hoje (UTC), ou no dia da primeira transação no Tudo, e nunca antes dela; termina ontem. O ponto de um dia tem o instante do fim do dia UTC (`D+1T00:00:00Z`, 21h de `D` em Brasília). `EvolucaoDoPatrimonioService`:
+
+1. lê os snapshots do período, sem bloqueio. Se estão todos lá, a série sai deles;
+2. senão, entra em `CarteiraService.executarComHistoricoBloqueado` (o `SELECT ... FOR UPDATE` do usuário como primeira consulta), relê o histórico e os snapshots, e calcula os dias que faltam numa passada só: reproduz o histórico até o primeiro dia que falta e segue dia a dia, aplicando as transações de cada dia (`CarteiraService.aplicarNaCarteira`, o mesmo passo do replay do resumo) e avaliando a carteira no fim dos dias que faltam, com os fechamentos de `PrecosDiariosService.fechamentosEntre`, lidos uma vez por ativo;
+3. grava os dias não estimados e devolve a série. O ponto ao vivo usa o histórico lido com o bloqueio.
+
+Com o bloqueio, uma leitura e uma escrita do mesmo usuário nunca se cruzam: ou a escrita termina antes (e a leitura enxerga a transação nova), ou a leitura grava antes (e a escrita apaga o que ficou velho). Duas leituras simultâneas também se serializam, e a segunda encontra os dias que a primeira gravou. Nada dentro do bloqueio chama a Binance: os preços diários estão no banco.
+
+**Horas (24H e 7D).** Um ponto por hora (24 ou 168), no fechamento de cada vela de 1h (`abertaEm + 1h`), até a última hora cheia, sem gravar nada (decisão AJ). O saldo de cada hora sai do mesmo replay incremental, e o preço, das velas de 1h do `VelasService` (as 500 mais recentes, com o cache e o fallback da seção 9). Velas indisponíveis (Binance fora do ar sem consulta anterior, ou par que ela não tem) deixam os pontos do ativo estimados, com um WARN, sem derrubar a série.
+
+**Ponto ao vivo.** O último ponto é agora: o histórico inteiro pelas cotações do `CotacaoService`, como o resumo. Um ativo sem cotação entra estimado. Um ponto encerrado no mesmo instante de agora sai, para os instantes da série serem estritamente crescentes.
+
+**Estimativa (decisão AF).** Um ativo com saldo e sem preço num ponto entra pelo preço da última transação do usuário nele até ali, e o ponto sai com `estimado = true`. Nunca entra como zero. O USDT vale sempre 1.
+
+**BRL.** Cada ponto é convertido pela PTAX de venda válida na data dele em Brasília (a do boletim daquele dia ou do último anterior, regra da 2.3). `CambioService.vendasValidasEntre` lê os boletins do período numa consulta só. Sem boletim para alguma data (a primeira carga do câmbio não terminou), `503`. O custo em BRL é o custo em USDT convertido pela PTAX do ponto, não o que foi pago em reais na compra (isso fica para o IR). USD são os valores em USDT, sem conversão, e a resposta traz `moeda: "USDT"`.
+
+**Transação antiga sem data.** A coluna `data` aceita `NULL` (dívida 10). Uma transação assim fica depois de todos os pontos, como no replay (`nullsLast`), e só entra no ponto ao vivo; ela também não invalida snapshots.
 
 ---
 
@@ -1207,6 +1268,7 @@ Todos os endpoints de transações, carteira e análises exigem autenticação e
 ```http
 GET    /api/v1/carteira/resumo
 GET    /api/v1/carteira/totais
+GET    /api/v1/carteira/evolucao?periodo=&moeda=
 GET    /api/v1/ativos/{ticker}
 GET    /api/v1/ativos/{ticker}/velas?intervalo=&limite=
 GET    /api/v1/cotacoes/{ticker}
@@ -1231,7 +1293,8 @@ Contrato do frontend novo, ao lado dos endpoints acima, que não mudam (o Cartei
 * a listagem é paginada (`pagina` a partir de 0, `tamanho` de 1 a 100, padrão 20), da mais nova para a mais antiga, com filtros opcionais: `ticker` (normalizado como no cadastro), `tipo`, `de` (inclusivo) e `ate` (exclusivo), estes em ISO 8601 com fuso;
 * `POST` responde 201 com `Location: /api/v1/transacoes/{id}`;
 * o cadastro responde 201 só com o login, sem abrir a sessão: o frontend chama o login em seguida. A sessão está descrita em "Sessão do frontend" na seção 6;
-* o câmbio traz a data do boletim como `AAAA-MM-DD`, sem hora (seção 9.1).
+* o câmbio traz a data do boletim como `AAAA-MM-DD`, sem hora (seção 9.1);
+* a evolução do patrimônio traz os pontos do gráfico, em USDT ou BRL, marcando os estimados (seção 9.3).
 
 O caminho é literal: os Caddyfiles repassam `/api/*` sem tirar o prefixo, e o front chama a mesma origem.
 
@@ -1568,6 +1631,7 @@ Principais grupos:
 * `BinanceVelasClientTest` (o formato do `/klines` com `MockRestServiceServer`, o `startTime`, o `400` da Binance como ticker inválido, `418`, `429` e `502` como indisponibilidade com log, e respostas fora do formato ou negativas nunca virando zero), `VelasServiceTest` (o limite saindo do mesmo cache, o tempo de cache por intervalo com o relógio ajustável, a consulta anterior com a Binance fora do ar e o limite de 1 dia dela, o `503` sem consulta anterior, o ticker inválido guardado por 10 minutos, o USDT e o limite recusados sem chamada, e a coalescência de consultas simultâneas com threads reais) e `VelasECotacaoV1HttpTest` (velas e cotação avulsa em texto, os padrões de intervalo e limite, as recusas com `400` sem chamar a Binance, o USDT, o `503` e o `401`);
 * `CarteiraServicePnlRealizadoTest` (o realizado acumulado em vendas parciais, com taxas, depois de vender tudo e recomprar, sem resíduo da divisão, e no resumo, com os encerrados e sem cotação) e `AtivoV1HttpTest` (o detalhe do ativo com taxas, transações da mais nova para a mais antiga e ticker normalizado; ativo encerrado; sem cotação; `404` sem histórico ou com histórico só de outro usuário; `400` no ticker inválido; `401`; e o resumo v1 com `pnlRealizado`, `pnlTotal` e `encerrados`);
 * `CarteiraServiceTaxaTest` (a taxa no custo da compra, a venda que não mexe no custo restante, a venda total, a taxa igual e maior que o valor da venda, a taxa negativa e o PNL do resumo) e `TaxaTransacaoHttpTest` (o cadastro no v1 com taxa, corretora e a origem do servidor, as recusas com `400`, o `PUT` do v1 substituindo e o atual preservando, o cadastro atual ignorando a taxa, os totais, os aportes por moeda e a exportação);
+* `EvolucaoPatrimonioV1HttpTest`, com o relógio fixo: o fechamento de cada dia com taxa, venda e USDT, os snapshots gravados com as compras e vendas do dia e lidos na próxima leitura; o dia sem preço estimado pela última transação, sem gravar, até o preço chegar; o início de 30D, 1A e Tudo; a invalidação pela criação, edição (o dia mais antigo) e exclusão retroativas pelo `/api/v1`; a série de cada usuário; as horas pelas velas de 1h, com o saldo de cada hora e uma vela faltando; o 7D sem velas, todo estimado e nunca zero; o BRL com a PTAX de cada data (fim de semana, dia sem boletim e hoje); o `503` sem PTAX; o `400` e o `401`. `CarteiraServiceTransacaoTest` confere a invalidação a partir do dia certo, depois do bloqueio, e nenhuma invalidação quando a mudança é recusada, e o `ContaHttpTest`, os snapshots saindo com a conta;
 * `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.
 
 Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada dentro de `backend/` com:
@@ -1591,6 +1655,7 @@ Grupos atuais:
 * `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, as colunas, os padrões e o `CHECK` da taxa da V9 (uma linha gravada sem as colunas novas fica com taxa zero e origem `MANUAL`), que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala), que valores no limite da validação são gravados e lidos sem perda e, na `sessoes_refresh`, o `ascii_bin`, o `DATETIME(6)`, os nulos, o hash único e o `CASCADE`;
 * `PrecosDiariosServiceTest` (com uma Binance falsa, `VelasDiariasFalsas`: carga em blocos de 1.000 dias, a vela de hoje fora, a segunda execução sem chamada, o dia novo, os dias antes da listagem sem linha, um dia sem vela não buscado de novo, a transação retroativa de outro usuário, o ticker sem par pulado, a normalização e o USDT, a Binance fora do ar no meio e nenhuma chamada sem transações) e `AtualizacaoDosPrecosDiariosTest` (as métricas de sucesso e falha, o erro inesperado e o agendamento da subida);
 * `PrecosDiariosMysqlIT`, que verifica no MySQL os tipos e a chave da V10, o `CHECK` do fechamento, a carga em blocos sem duplicar e as 18 casas do fechamento;
+* `SnapshotsMysqlIT`, que verifica no MySQL os tipos, a chave, o `CASCADE` e o `CHECK` da V11 e as 18 casas, e a leitura da série concorrendo com escritas retroativas: uma determinística, em que a leitura que precisa calcular dias espera (no `PROCESSLIST`) o bloqueio de uma escrita parada no meio e depois grava os dias já com a transação nova, inclusive no ponto ao vivo; e 10 rodadas de duas leituras e uma venda retroativa simultâneas, depois das quais o cache é igual a um recálculo do zero;
 * `CambioMysqlIT`, que verifica a gravação idempotente da PTAX (duas atualizações com os mesmos boletins não duplicam nem alteram nada), o `DECIMAL(12, 6)` e os microssegundos da V8 e a PTAX de um feriado e de um fim de semana;
 * `RenovacaoConcorrenteMysqlIT`, com duas renovações do mesmo cookie: uma determinística, em que a segunda espera (no `PROCESSLIST`) a trava da primeira e depois encontra o token usado, e uma corrida real repetida 10 vezes. Em todas, só uma renovação passa, a outra é reuso, e o token que a vencedora criou também cai;
 * `ConcorrenciaTransacoesMysqlIT`, que executa o mesmo cenário do `ConcorrenciaTransacoesTest` (os dois herdam de `CenarioConcorrenciaTransacoes`) sob o REPEATABLE READ do InnoDB. Só ele detecta uma leitura comum feita antes do `SELECT ... FOR UPDATE`, porque o H2 não reproduz o snapshot de leitura do MySQL.

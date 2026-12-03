@@ -55,6 +55,21 @@ export const ObterCambioUsdBrlResponse = zod.unknown()
 
 
 /**
+ * A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.
+ * @summary Obter a evolução do patrimônio
+ */
+export const obterEvolucaoQueryPeriodoDefault = `30D`;
+export const obterEvolucaoQueryMoedaDefault = `USD`;
+
+export const ObterEvolucaoQueryParams = zod.object({
+  "periodo": zod.enum(['24H', '7D', '30D', '1A', 'TUDO']).default(obterEvolucaoQueryPeriodoDefault).describe('Período da série.'),
+  "moeda": zod.enum(['USD', 'BRL']).default(obterEvolucaoQueryMoedaDefault).describe('Moeda dos valores: USD (em USDT, sem conversão) ou BRL (pela PTAX de cada data).')
+})
+
+export const ObterEvolucaoResponse = zod.unknown()
+
+
+/**
  * Posições pelas cotações atuais. Um ativo sem cotação vem com os campos de mercado nulos e entra em ativosSemCotacao; o resumo nunca usa zero no lugar de uma cotação que falta.
  * @summary Obter o resumo da carteira
  */

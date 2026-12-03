@@ -235,6 +235,82 @@
         "tags" : [ "Câmbio" ]
       }
     },
+    "/api/v1/carteira/evolucao" : {
+      "get" : {
+        "description" : "A série do gráfico de patrimônio: valor e custo da carteira em cada ponto. 24H e 7D têm um ponto por hora, pelas velas de 1h; 30D, 1A e Tudo, um ponto por dia UTC, o fechamento do dia. O último ponto é agora, pelas cotações ao vivo. Um ativo sem preço num ponto entra pelo preço da última transação do usuário nele, e o ponto vem marcado como estimado. Em BRL, cada ponto usa a PTAX de venda da data dele.",
+        "operationId" : "obterEvolucao",
+        "parameters" : [ {
+          "description" : "Período da série.",
+          "in" : "query",
+          "name" : "periodo",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "30D",
+            "enum" : [ "24H", "7D", "30D", "1A", "TUDO" ],
+            "pattern" : "^(24H|7D|30D|1A|TUDO)$"
+          }
+        }, {
+          "description" : "Moeda dos valores: USD (em USDT, sem conversão) ou BRL (pela PTAX de cada data).",
+          "in" : "query",
+          "name" : "moeda",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "USD",
+            "enum" : [ "USD", "BRL" ],
+            "pattern" : "^(USD|BRL)$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EvolucaoDoPatrimonio"
+                }
+              }
+            },
+            "description" : "Série calculada."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Período ou moeda inválidos."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Em BRL, sem PTAX gravada para alguma data da série (a primeira carga do câmbio não terminou)."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter a evolução do patrimônio",
+        "tags" : [ "Carteira" ]
+      }
+    },
     "/api/v1/carteira/resumo" : {
       "get" : {
         "description" : "Posições pelas cotações atuais. Um ativo sem cotação vem com os campos de mercado nulos e entra em ativosSemCotacao; o resumo nunca usa zero no lugar de uma cotação que falta.",
@@ -1254,6 +1330,31 @@
           }
         }
       },
+      "EvolucaoDoPatrimonio" : {
+        "type" : "object",
+        "description" : "A série do gráfico de patrimônio, do ponto mais antigo ao de agora. Começa depois da primeira transação; sem transações, não há pontos.",
+        "properties" : {
+          "moeda" : {
+            "type" : "string",
+            "description" : "Unidade dos valores: USDT (o pedido em USD, sem conversão) ou BRL (cada ponto convertido pela PTAX de venda da data dele, em Brasília).",
+            "enum" : [ "USDT", "BRL" ],
+            "example" : "USDT"
+          },
+          "periodo" : {
+            "type" : "string",
+            "description" : "Período pedido.",
+            "enum" : [ "24H", "7D", "30D", "1A", "TUDO" ],
+            "example" : "30D"
+          },
+          "pontos" : {
+            "type" : "array",
+            "description" : "Os pontos, do mais antigo ao de agora.",
+            "items" : {
+              "$ref" : "#/components/schemas/PontoDoPatrimonio"
+            }
+          }
+        }
+      },
       "PaginaDeTransacoes" : {
         "type" : "object",
         "description" : "Uma página do histórico, da transação mais nova para a mais antiga.",
@@ -1288,6 +1389,35 @@
             "format" : "int32",
             "description" : "Total de páginas.",
             "example" : 3
+          }
+        }
+      },
+      "PontoDoPatrimonio" : {
+        "type" : "object",
+        "description" : "O patrimônio num instante, com valores em texto decimal.",
+        "properties" : {
+          "custo" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Custo das posições naquele momento, pelo preço pago, com as taxas.",
+            "example" : "12000"
+          },
+          "estimado" : {
+            "type" : "boolean",
+            "description" : "Se algum ativo não tinha preço naquele momento (antes da listagem na Binance, ou a Binance fora do ar) e entrou pelo preço da última transação do usuário nele. Nunca entra como zero.",
+            "example" : false
+          },
+          "instante" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "O momento medido, em UTC: o fim da hora (24H e 7D) ou do dia UTC (30D, 1A e Tudo; o dia 02/12 vale em 2026-12-03T00:00:00Z, 21h de 02/12 em Brasília). O último ponto é agora, pelas cotações ao vivo.",
+            "example" : "2026-12-03T00:00:00Z"
+          },
+          "valor" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Valor da carteira: o saldo de cada ativo naquele momento × o preço dele.",
+            "example" : "15230.5"
           }
         }
       },

@@ -3,6 +3,8 @@ package br.com.criptovision.controller;
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.patrimonio.model.SnapshotPatrimonio;
+import br.com.criptovision.patrimonio.repository.SnapshotPatrimonioRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
 import br.com.criptovision.security.TokenService;
@@ -60,6 +62,9 @@ class ContaHttpTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private SnapshotPatrimonioRepository snapshotPatrimonioRepository;
 
     @Autowired
     private TokenService tokenService;
@@ -142,12 +147,18 @@ class ContaHttpTest {
         salvar(titular, "BTC", "1", "65000", TipoTransacao.COMPRA, LocalDateTime.parse("2025-03-10T17:00:00"));
         salvar(titular, "BTC", "0.5", "70000", TipoTransacao.VENDA, LocalDateTime.parse("2025-04-10T17:00:00"));
         salvar(outro, "ETH", "2", "3000", TipoTransacao.COMPRA, LocalDateTime.parse("2025-03-10T17:00:00"));
+        snapshot(titular, "2025-03-10");
+        snapshot(outro, "2025-03-10");
         String token = tokenService.gerarToken(titular);
 
         excluir(token, SENHA).andExpect(status().isNoContent());
 
         assertThat(usuarioRepository.findByLogin("conta.exclui")).isEmpty();
         assertThat(transacaoRepository.findAllByUsuarioOrderByDataAscIdAsc(titular)).isEmpty();
+        // os snapshots do patrimônio saem junto (2.4e)
+        assertThat(snapshotPatrimonioRepository.findAll())
+            .extracting(SnapshotPatrimonio::getUsuarioId)
+            .containsExactly(outro.getId());
         // a outra conta não é afetada
         assertThat(transacaoRepository.findAllByUsuarioOrderByDataAscIdAsc(outro)).hasSize(1);
 
@@ -251,6 +262,13 @@ class ContaHttpTest {
         return usuarioRepository.saveAndFlush(
             new Usuario(login, passwordEncoder.encode(SENHA))
         );
+    }
+
+    private void snapshot(Usuario dono, String dia) {
+        snapshotPatrimonioRepository.saveAndFlush(new SnapshotPatrimonio(
+            dono.getId(), java.time.LocalDate.parse(dia),
+            new BigDecimal("65000"), new BigDecimal("65000"), new BigDecimal("65000"), BigDecimal.ZERO
+        ));
     }
 
     private void salvar(
