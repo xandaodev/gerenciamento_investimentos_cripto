@@ -89,6 +89,26 @@ public record PosicaoV1DTO(
     )
     BigDecimal variacao24hPercentual,
 
+    @DecimalTexto
+    @Schema(
+        type = "string",
+        format = "decimal",
+        description = "Lucro realizado nas vendas deste ativo, desde a primeira transação "
+            + "(valor recebido líquido − custo da parte vendida). Não depende de cotação.",
+        example = "320.5"
+    )
+    BigDecimal pnlRealizado,
+
+    @DecimalTexto
+    @Schema(
+        type = "string",
+        format = "decimal",
+        description = "PNL total do ativo (realizado + não realizado). Nulo sem cotação.",
+        example = "470.5",
+        nullable = true
+    )
+    BigDecimal pnlTotal,
+
     @Schema(description = "Se há cotação utilizável.", example = "true")
     boolean cotacaoDisponivel,
 
@@ -114,6 +134,8 @@ public record PosicaoV1DTO(
             posicao.pnlNaoRealizado(),
             posicao.pnlPercentual(),
             posicao.variacao24h(),
+            posicao.pnlRealizado(),
+            posicao.pnlTotal(),
             posicao.cotacaoDisponivel(),
             posicao.cotacaoDesatualizada(),
             posicao.cotacaoAtualizadaEm()

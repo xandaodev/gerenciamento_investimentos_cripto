@@ -7,6 +7,7 @@ import br.com.criptovision.cotacao.util.TickerNormalizer;
 import br.com.criptovision.dto.*;
 import br.com.criptovision.exception.ContaInexistenteException;
 import br.com.criptovision.exception.AlteracaoHistoricoInvalidaException;
+import br.com.criptovision.exception.AtivoNaoEncontradoException;
 import br.com.criptovision.exception.DataTransacaoInvalidaException;
 import br.com.criptovision.exception.HistoricoInconsistenteException;
 import br.com.criptovision.exception.SaldoInsuficienteException;
@@ -145,6 +146,7 @@ public class CarteiraService {
             // o custo acumulado também é exato; o preço médio é derivado dele em Moeda.getPrecoMedio
             moeda.setSaldo(moeda.getSaldo().add(transacao.getQuantidade()));
             moeda.setCustoTotal(moeda.getCustoTotal().add(custoNovaCompra));
+            moeda.registrarCompra(custoNovaCompra, transacao.getData());
 
         } else if (transacao.getTipo() == TipoTransacao.VENDA) {
             if (transacao.getQuantidade().compareTo(BigDecimal.ZERO) <= 0){
@@ -176,6 +178,8 @@ public class CarteiraService {
 
             moeda.setSaldo(novoSaldo);
             moeda.setCustoTotal(custoRestante);
+            // o lucro realizado se acumula na moeda (2.4b): antes era calculado e descartado
+            moeda.registrarVenda(lucroOperacao);
         }
 
         if (salvarNoBanco){
@@ -350,11 +354,22 @@ public class CarteiraService {
         BigDecimal totalCalculado = BigDecimal.ZERO;
         BigDecimal pnlTotalGeral = BigDecimal.ZERO;
         BigDecimal totalPatrimonioOntem = BigDecimal.ZERO;
+        BigDecimal pnlRealizado = BigDecimal.ZERO;
         List<ResumoCalculado.Posicao> posicoes = new ArrayList<>();
+        List<ResumoCalculado.PosicaoEncerrada> encerrados = new ArrayList<>();
         Instant cotacoesAtualizadasEm = null;
 
         for (Moeda moeda : carteira.getMoedas().values()) {
+            // o realizado não depende de cotação: entra sempre, aberta ou encerrada
+            pnlRealizado = pnlRealizado.add(moeda.getLucroRealizado());
+
             if (moeda.getSaldo().compareTo(BigDecimal.ZERO) <= 0) {
+                if (moeda.getQuantidadeDeTransacoes() > 0) {
+                    encerrados.add(new ResumoCalculado.PosicaoEncerrada(
+                        moeda.getTicker(),
+                        moeda.getLucroRealizado()
+                    ));
+                }
                 continue;
             }
 
@@ -373,7 +388,8 @@ public class CarteiraService {
                     null,
                     null,
                     false,
-                    null
+                    null,
+                    moeda.getLucroRealizado()
                 ));
                 continue;
             }
@@ -443,7 +459,8 @@ public class CarteiraService {
                 porcentagemLucro,
                 variacao24h,
                 cotacao.desatualizada(),
-                cotacao.atualizadaEm()
+                cotacao.atualizadaEm(),
+                moeda.getLucroRealizado()
             ));
         }
 
@@ -477,7 +494,11 @@ public class CarteiraService {
             resultadoCotacoes.possuiDadosParciais(),
             new ArrayList<>(
                 resultadoCotacoes.indisponiveis()
-            )
+            ),
+            pnlRealizado,
+            encerrados.stream()
+                .sorted(Comparator.comparing(ResumoCalculado.PosicaoEncerrada::ticker))
+                .toList()
         );
     }
 
@@ -580,6 +601,70 @@ public class CarteiraService {
         return calcularResumo(
             carteira,
             resultadoCotacoes
+        );
+    }
+
+    /**
+     * Um ativo do usuário: posição, custo, PNL realizado e não realizado, estatísticas e as
+     * transações dele, da mais nova para a mais antiga. Um ativo já vendido por inteiro
+     * também tem detalhe (saldo zero, com o realizado). A cotação degrada como no resumo:
+     * sem ela, os campos de mercado ficam null.
+     *
+     * @throws AtivoNaoEncontradoException se o usuário não tem transação do ativo
+     */
+    public DetalheDoAtivo detalharAtivo(Usuario usuario, String tickerInformado) {
+        String ticker = TickerNormalizer.normalizar(tickerInformado);
+
+        List<Transacao> doAtivo = carregarHistoricoDeTransacoes(usuario).stream()
+            .filter(transacao -> ticker.equals(TickerNormalizer.normalizar(transacao.getTicker())))
+            .toList();
+
+        if (doAtivo.isEmpty()) {
+            throw new AtivoNaoEncontradoException(ticker);
+        }
+
+        // as moedas são independentes: o replay só deste ativo dá o mesmo resultado
+        Carteira carteira = new Carteira();
+        reconstruirCarteira(carteira, doAtivo);
+        Moeda moeda = carteira.obterMoeda(ticker, ticker);
+
+        CotacaoMercado cotacao = cotacaoService
+            .buscarCotacoes(new LinkedHashSet<>(List.of(ticker)))
+            .obter(ticker)
+            .orElse(null);
+
+        BigDecimal valorAtual = null;
+        BigDecimal pnlNaoRealizado = null;
+        BigDecimal pnlPercentual = null;
+
+        if (cotacao != null) {
+            valorAtual = moeda.getSaldo().multiply(cotacao.preco());
+            pnlNaoRealizado = valorAtual.subtract(moeda.getCustoTotal());
+            pnlPercentual = moeda.getCustoTotal().signum() == 0
+                ? BigDecimal.ZERO
+                : percentual(pnlNaoRealizado, moeda.getCustoTotal());
+        }
+
+        List<Transacao> maisNovasPrimeiro = new ArrayList<>(doAtivo);
+        maisNovasPrimeiro.sort(ORDEM_CRONOLOGICA.reversed());
+
+        return new DetalheDoAtivo(
+            ticker,
+            moeda.getSaldo(),
+            moeda.getCustoTotal(),
+            moeda.getPrecoMedio(),
+            moeda.getTotalComprado(),
+            moeda.getLucroRealizado(),
+            cotacao == null ? null : cotacao.preco(),
+            valorAtual,
+            pnlNaoRealizado,
+            pnlPercentual,
+            cotacao == null ? null : cotacao.variacao24h(),
+            cotacao != null && cotacao.desatualizada(),
+            cotacao == null ? null : cotacao.atualizadaEm(),
+            moeda.getQuantidadeDeTransacoes(),
+            moeda.getPrimeiraCompraEm(),
+            maisNovasPrimeiro
         );
     }
 

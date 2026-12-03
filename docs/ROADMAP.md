@@ -170,7 +170,7 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
 - [x] **2.3 — Câmbio USD/BRL** (`feat/cambio`), atual e histórico: PTAX de fechamento do Banco Central (API Olinda) na tabela `cambio_ptax` (V8), com o histórico desde 2009, atualizada na subida e nos dias úteis das 13h às 19h de Brasília; `GET /api/v1/cambio/usd-brl` com venda, compra, variação e a data do boletim
 - [ ] **2.4 — Dados das telas**, em cinco PRs:
   - [x] **2.4a — Taxa, corretora e origem** (`feat/transacao-taxa`): taxa (#26) em USDT, no custo da compra e no valor recebido da venda, corretora (texto opcional) e origem (`MANUAL`, `IMPORTACAO_CSV` ou `API`, definida pelo servidor), na V9. Só o `/api/v1` recebe a taxa e a corretora; o `PUT /transacoes/{id}` atual as preserva
-  - [ ] **2.4b — PNL realizado e detalhe do ativo** (`feat/pnl-realizado`), que fecha o #26
+  - [x] **2.4b — PNL realizado e detalhe do ativo** (`feat/pnl-realizado`), que fecha o #26: a `Moeda` acumula o lucro realizado, o total comprado, o número de transações e a primeira compra; o resumo v1 ganha `pnlRealizado`, `pnlTotal` e `encerrados`; `GET /api/v1/ativos/{ticker}`
   - [ ] **2.4c — Velas e cotação avulsa** (`feat/velas`)
   - [ ] **2.4d — Preços diários** (`feat/precos-diarios`)
   - [ ] **2.4e — Snapshots de patrimônio e série do gráfico** (`feat/snapshots`): um cache, recalculado a partir da data alterada
@@ -259,7 +259,7 @@ Meta, Imposto de Renda, Importar, Salvar cenário e push aparecem no design, mas
 
 ## Fase 5 — Evolução do produto
 
-- [ ] **#26 — Taxas e lucro realizado**
+- [x] **#26 — Taxas e lucro realizado** (taxa na 2.4a, lucro realizado na 2.4b)
   - **Problema:** não há suporte a taxas nem lucro realizado consolidado (dívidas #7 e #8 do §15). O lucro da venda é calculado em `processarTransacao` e descartado.
   - **Arquivo:** `backend/src/main/java/br/com/criptovision/service/CarteiraService.java`, `backend/src/main/java/br/com/criptovision/model/Transacao.java`
   - **Correção:** adicionar taxa à transação (com migration), incorporá-la ao custo, e expor o lucro realizado por ativo no resumo. Documentar as fórmulas em `docs/BUSINESS_RULES.md`.

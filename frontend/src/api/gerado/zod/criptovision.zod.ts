@@ -8,6 +8,20 @@
 import * as zod from 'zod';
 
 /**
+ * Posição, preço médio, custo, PNL realizado e não realizado, número de transações, primeira compra e as transações do ativo. O ticker é normalizado como no cadastro (bitcoin → BTC). Um ativo já vendido por inteiro também tem detalhe.
+ * @summary Obter o detalhe de um ativo
+ */
+export const obterAtivoPathTickerRegExp = new RegExp('^[A-Za-z0-9]{1,20}$');
+
+
+export const ObterAtivoParams = zod.object({
+  "ticker": zod.string().regex(obterAtivoPathTickerRegExp).describe('Ticker do ativo.')
+})
+
+export const ObterAtivoResponse = zod.unknown()
+
+
+/**
  * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
  * @summary Obter o câmbio USD/BRL
  */
