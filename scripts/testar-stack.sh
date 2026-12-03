@@ -15,7 +15,10 @@
 #     em qualquer rota da SPA e repassa /api para a API, na mesma origem;
 #   - a sessão do frontend funciona pelo /api do frontend, contra o MySQL real:
 #     cadastro, login com o cookie seguro, renovação que gira o token e reuso
-#     do token antigo recusado.
+#     do token antigo recusado;
+#   - com E2E=1, o teste ponta a ponta do Playwright (frontend/e2e) num Chromium
+#     de verdade contra esta stack: criar conta, entrar, recarregar, duas abas e
+#     sair, sem nenhuma violação da CSP.
 #
 # Uso: scripts/testar-stack.sh
 # Precisa de Docker com Compose 2.24 ou mais novo. Não usa o .env do projeto nem
@@ -25,6 +28,9 @@
 # em vez de construí-la aqui. É o que o CI faz, para construir com o cache do
 # GitHub Actions e não baixar o Maven e as dependências a cada execução.
 # IMAGEM_FRONTEND=<imagem> faz o mesmo com a imagem do frontend.
+# E2E=1 roda também o Playwright. Precisa do Node, das dependências do frontend
+# (npm ci em frontend/) e do Chromium do Playwright
+# (npx playwright install --with-deps chromium). O CI roda assim.
 set -euo pipefail
 
 PROJETO=${PROJETO:-criptovision-teste-stack}
@@ -33,6 +39,7 @@ PORTA_DB=${PORTA_DB:-13307}
 PORTA_FRONT=${PORTA_FRONT:-15173}
 IMAGEM_API=${IMAGEM_API:-}
 IMAGEM_FRONTEND=${IMAGEM_FRONTEND:-}
+E2E=${E2E:-}
 
 raiz=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -71,6 +78,7 @@ MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
 DB_USER=criptovision
 DB_PASSWORD=$(openssl rand -hex 24)
 JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:$PORTA_FRONT
 EOF
 
 # sem nomes fixos de container e com outras portas, para não colidir com a
@@ -103,6 +111,12 @@ EOF
     fi
 }
 servico api "$PORTA_API" "$IMAGEM_API"
+# o navegador do teste ponta a ponta abre o frontend nesta porta: a origem dele
+# precisa valer para a sessão, além da padrão (a que os curl abaixo mandam)
+cat >> "$tmp/override.yml" <<EOF
+    environment:
+      SESSAO_ORIGENS: "http://localhost:5173,http://localhost:$PORTA_FRONT"
+EOF
 servico frontend "$PORTA_FRONT" "$IMAGEM_FRONTEND"
 
 construir=(--build)
@@ -241,6 +255,17 @@ read -r _ status _ <<< "$(post_sessao /renovacao -H "Cookie: __Secure-cv_refresh
 conferir "reuso do token antigo é recusado" "401" "$status"
 read -r _ status _ <<< "$(post_sessao /renovacao -H "Cookie: __Secure-cv_refresh=$cookie_renovado")"
 conferir "o reuso revoga também o token novo" "401" "$status"
+
+# teste ponta a ponta no navegador (decisão AH), pelo localhost: é a origem que
+# vale para a sessão, e o Chromium aceita o cookie Secure em http://localhost
+if [ -n "$E2E" ]; then
+    echo "Rodando o teste ponta a ponta (Playwright)..."
+    if (cd "$raiz/frontend" && E2E_URL="http://localhost:$PORTA_FRONT" npx playwright test); then
+        ok "teste ponta a ponta no navegador, sem violação da CSP"
+    else
+        falhou "teste ponta a ponta no navegador (o rastro fica em frontend/test-results)"
+    fi
+fi
 
 # 6 senhas erradas na mesma conta: a sexta é bloqueada e gera um log de aviso
 for i in 1 2 3 4 5 6; do

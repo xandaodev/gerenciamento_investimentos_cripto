@@ -9,6 +9,10 @@ target/
 # Frontend (Node, Vite e TypeScript)
 node_modules/
 frontend/dist/
+# resultados do Playwright (npm run e2e)
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
 *.tsbuildinfo
 .vite/
 

@@ -14,11 +14,15 @@ const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
 }
 
 export const MENSAGEM_SEM_CONEXAO = 'Não foi possível falar com o servidor. Confira a sua conexão.'
+export const MENSAGEM_SEM_RESPOSTA = 'O servidor demorou demais para responder. Tente de novo em instantes.'
 export const MENSAGEM_GENERICA = 'Algo deu errado. Tente de novo em instantes.'
 
 export function mensagemDoErro(erro: unknown): string {
   if (!(erro instanceof ErroDaApi)) {
-    return erro instanceof TypeError ? MENSAGEM_SEM_CONEXAO : MENSAGEM_GENERICA
+    if (erro instanceof TypeError) return MENSAGEM_SEM_CONEXAO
+    // o prazo de uma chamada (AbortSignal.timeout) acabou
+    if (erro instanceof DOMException && erro.name === 'TimeoutError') return MENSAGEM_SEM_RESPOSTA
+    return MENSAGEM_GENERICA
   }
   const detalhe = erro.problema?.detail?.trim()
   if (detalhe) return detalhe
@@ -28,6 +32,13 @@ export function mensagemDoErro(erro: unknown): string {
 // Código que o usuário pode mandar ao suporte para achar a requisição nos logs
 export function codigoParaSuporte(erro: unknown): string | null {
   return erro instanceof ErroDaApi ? erro.requestId : null
+}
+
+// Em quantos segundos tentar de novo depois de um 429 (o Retry-After); 0 para
+// qualquer outro erro
+export function segundosParaTentarDeNovo(erro: unknown): number {
+  if (!(erro instanceof ErroDaApi) || erro.status !== 429) return 0
+  return erro.segundosParaTentarDeNovo ?? 0
 }
 
 const MAXIMO_DE_REPETICOES = 2

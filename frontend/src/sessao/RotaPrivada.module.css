@@ -1,3 +1,10 @@
 .verificando {
   padding: var(--espaco-8);
 }
+
+.indisponivel {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  padding: var(--espaco-6);
+}

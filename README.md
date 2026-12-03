@@ -167,7 +167,7 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
     ```
 3.  O frontend fica em `http://localhost:5173`, a API em `http://localhost:8080` e o MySQL em `localhost:3307`, sem HTTPS. As três portas só aceitam conexões da própria máquina. O frontend repassa `/api` para a API, na mesma origem. A API só sobe depois que o MySQL fica saudável, e o Flyway cria as tabelas na primeira execução. `docker compose ps` mostra os três como `healthy` quando estão prontos.
 
-Para conferir as imagens de produção e a stack inteira de uma vez (healthcheck, usuário sem root, memória da JVM, logs em JSON, graceful shutdown e, no frontend, CSP, rotas da SPA e `/api`), rode `bash scripts/testar-stack.sh`. Ele usa um projeto isolado, com portas e senhas próprias, sem tocar na stack normal nem no `.env`, e apaga tudo no fim. O CI roda o mesmo script, com as imagens construídas antes, usando o cache do GitHub Actions (`IMAGEM_API` e `IMAGEM_FRONTEND`).
+Para conferir as imagens de produção e a stack inteira de uma vez (healthcheck, usuário sem root, memória da JVM, logs em JSON, graceful shutdown e, no frontend, CSP, rotas da SPA e `/api`), rode `bash scripts/testar-stack.sh`. Ele usa um projeto isolado, com portas e senhas próprias, sem tocar na stack normal nem no `.env`, e apaga tudo no fim. Com `E2E=1`, ele roda também o teste ponta a ponta do Playwright contra essa stack (precisa de `npm ci` e `npx playwright install --with-deps chromium` em `frontend/`). O CI roda o mesmo script, com `E2E=1` e as imagens construídas antes, usando o cache do GitHub Actions (`IMAGEM_API` e `IMAGEM_FRONTEND`).
 
 O MySQL só aceita conexões cifradas com TLS. Ao abrir o banco numa ferramenta como DBeaver ou MySQL Workbench, mantenha o SSL ativado, que costuma ser o padrão. O certificado é gerado pelo próprio MySQL, então a ferramenta não deve exigir a verificação dele.
 
@@ -197,9 +197,12 @@ npm run typecheck  # checagem de tipos
 npm test           # testes (Vitest e Testing Library); npm run test:watch para rodar a cada mudança
 npm run build      # build de produção em frontend/dist
 npm run gerar:api  # gera o cliente do /api/v1 a partir de contratos/openapi-v1.json
+npm run e2e        # teste ponta a ponta (Playwright); veja abaixo onde rodar
 ```
 
-Se a stack do Compose estiver no ar, a porta 5173 já estará ocupada pelo container do frontend, e o Vite usa a 5174.
+O Vite só sobe na porta 5173, porque a sessão só aceita a origem do app (`SESSAO_ORIGENS`, padrão `http://localhost:5173`): numa outra porta, entrar daria `403`. Se a stack do Compose estiver no ar, o container do frontend já ocupa a 5173; pare-o antes com `docker compose stop frontend`.
+
+O teste ponta a ponta cria uma conta de teste (`e2e.<código>`) a cada execução. Por isso, rode-o pela stack descartável, `E2E=1 bash scripts/testar-stack.sh`, e não contra a stack local com os seus dados: sem `E2E_URL`, o `npm run e2e` usa `http://localhost:5173`. Ele precisa do Chromium do Playwright, instalado uma vez com `npx playwright install chromium`.
 
 ### Acessando a API
 

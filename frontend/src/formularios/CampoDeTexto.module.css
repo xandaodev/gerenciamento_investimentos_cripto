@@ -18,6 +18,27 @@
   color: var(--text);
 }
 
+/* entrada com um botão ao lado: o botão ocupa a altura toda, e a entrada o resto */
+.comAcao {
+  display: flex;
+  gap: var(--espaco-2);
+}
+
+.comAcao .entrada {
+  flex: 1;
+  min-width: 0;
+}
+
+/* o "Mostrar" da senha: ligado, com a cor de destaque (além do aria-pressed) */
+.mostrar {
+  font-size: 13px;
+}
+
+.mostrar[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .entrada:focus-visible {
   outline-offset: 0;
   border-color: var(--accent);

@@ -1661,6 +1661,11 @@
             "description" : "Quando o token de acesso expira, em UTC.",
             "example" : "2026-12-02T17:40:00Z"
           },
+          "login" : {
+            "type" : "string",
+            "description" : "Login normalizado da conta da sessão. O frontend o mostra no menu da conta, também quando a sessão é recuperada pelo cookie.",
+            "example" : "alexandre.dev"
+          },
           "tokenAcesso" : {
             "type" : "string",
             "description" : "Token de acesso (JWT). Fica só na memória do frontend, nunca no localStorage.",

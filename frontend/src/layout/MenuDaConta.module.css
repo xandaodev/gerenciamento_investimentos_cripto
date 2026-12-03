@@ -50,3 +50,10 @@
 .item:hover {
   background: var(--surface-raised);
 }
+
+.erro {
+  max-width: 260px;
+  padding: var(--espaco-2) var(--espaco-4);
+  color: var(--down);
+  font-size: 12px;
+}

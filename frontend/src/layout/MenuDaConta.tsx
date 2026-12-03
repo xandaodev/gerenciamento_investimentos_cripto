@@ -1,15 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
+import { mensagemDoErro } from '../api/erros'
 import { IconeConta } from '../componentes/Icones'
 import { useSessao } from '../sessao/sessao'
+import { useSair } from '../sessao/useSair'
 import estilos from './MenuDaConta.module.css'
 
 // Menu da conta no cabeçalho desktop, no padrão "disclosure" (botão com
 // aria-expanded que mostra um painel), mais simples e previsível que um
 // role="menu", que exigiria navegação por setas. Fecha com Esc (devolvendo o
-// foco ao botão) e com clique fora.
+// foco ao botão) e com clique fora. Ao sair, o painel fica aberto até o servidor
+// responder, para mostrar o erro se ele não confirmar.
 export function MenuDaConta() {
-  const { sessao, sair } = useSessao()
+  const { sessao } = useSessao()
+  const { sair, saindo, erro } = useSair()
   const [aberto, setAberto] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
   const botao = useRef<HTMLButtonElement>(null)
@@ -56,13 +60,18 @@ export function MenuDaConta() {
         <button
           type="button"
           className={estilos.item}
+          disabled={saindo}
           onClick={() => {
-            setAberto(false)
             void sair()
           }}
         >
-          Sair
+          {saindo ? 'Saindo…' : 'Sair'}
         </button>
+        {erro ? (
+          <p className={estilos.erro} role="alert">
+            Não foi possível sair: {mensagemDoErro(erro)}
+          </p>
+        ) : null}
       </div>
     </div>
   )

@@ -156,7 +156,7 @@ Os limites podem ser ajustados pelas propriedades `seguranca.tentativas.*`.
 
 ### Sessão do frontend
 
-O login do frontend (`POST /api/v1/sessao`) devolve dois tokens:
+O login do frontend (`POST /api/v1/sessao`) devolve o login normalizado da conta e dois tokens:
 
 - o **token de acesso**, no corpo, que vale por **10 minutos** e é aceito em todas as rotas, como o do `/auth/login`;
 - o **token de renovação**, num cookie que o JavaScript não lê (`HttpOnly`), só enviado por HTTPS (`Secure`), nunca enviado por outro site (`SameSite=Strict`) e só para as rotas da sessão (`Path=/api/v1/sessao`).
@@ -173,6 +173,19 @@ Regras da renovação (`POST /api/v1/sessao/renovacao`):
 `POST /api/v1/sessao/encerramento` encerra só a sessão deste dispositivo e apaga o cookie (`204`, mesmo se não havia sessão). Para encerrar todas, `POST /auth/logout`.
 
 Os registros das sessões ficam no banco até 7 dias depois do prazo máximo de 30 dias (para que o reuso de um token antigo ainda seja reconhecido) e são apagados por uma limpeza diária.
+
+### Sessão no navegador (etapa 2.6)
+
+Como o app usa a sessão acima:
+
+- o token de acesso fica só na memória da aba, nunca no `localStorage` nem no `sessionStorage`. Ao abrir ou recarregar o app, uma renovação recupera a sessão pelo cookie; sem cookie válido, a tela de entrar;
+- o token é renovado 30 segundos antes de vencer, na próxima chamada (uma aba parada não renova), com a validade contada pela hora do servidor, para um relógio errado no computador não renovar a cada chamada. Se uma chamada recebe `401`, o app renova uma vez e repete a chamada uma vez; se a renovação também é recusada, a sessão acabou: a tela de entrar avisa "Sua sessão expirou" e, depois do login, volta à tela em que o usuário estava;
+- **uma renovação por vez, em todas as abas:** como duas renovações do mesmo cookie derrubam a sessão (reuso), toda troca do cookie (entrar, renovar e sair) passa por uma trava do navegador entre as abas do app (Web Locks API). Sem ela (navegador antigo), a trava vale dentro da aba;
+- **sair vale para todas as abas** deste navegador, e entrar numa aba faz as outras pegarem a sessão nova (inclusive se for outra conta). O aviso entre abas não leva token nenhum;
+- **sair só conta se o servidor confirmar:** sem resposta do encerramento, a sessão continua e o app mostra o erro, porque o cookie seguiria valendo e um recarregamento a traria de volta. Depois de sair, a tela de entrar não lembra a tela anterior: quem entrar em seguida (outra pessoa, talvez) começa do início;
+- sair, a sessão expirar e trocar de conta apagam o cache das consultas, para nenhum dado de uma conta aparecer para outra;
+- as telas de entrar e de criar conta mandam o login sem espaços nas pontas e em minúsculas, como a API o guarda. Depois de um `429`, o botão de enviar fica parado até o fim do `Retry-After`, com a contagem na tela;
+- criar a conta não abre a sessão (regra do `POST /api/v1/contas`): a tela entra em seguida com o mesmo login e a mesma senha. Se a conta foi criada mas a sessão não abriu, a tela de entrar avisa e já traz o login.
 
 ### Exportação dos dados e exclusão da conta
 

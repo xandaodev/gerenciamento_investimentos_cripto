@@ -110,7 +110,7 @@ jobs:
   imagem:
     name: Imagem Docker e stack
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Baixar o código
@@ -141,12 +141,40 @@ jobs:
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
+      # o teste ponta a ponta (Playwright, decisão AH) roda na máquina do CI,
+      # com o Chromium, contra a stack que o script sobe
+      - name: Configurar o Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar as dependências do frontend e o Chromium do Playwright
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
       # sobe db + api + frontend pelo docker-compose com as imagens construídas
       # acima: confere o HEALTHCHECK, o depends_on, o usuário sem root, o limite
-      # de memória da JVM, os logs em JSON, o graceful shutdown e o frontend
-      # (CSP, fallback da SPA e /api na mesma origem)
-      - name: Testar as imagens de produção e a stack do docker-compose
+      # de memória da JVM, os logs em JSON, o graceful shutdown, o frontend
+      # (CSP, fallback da SPA e /api na mesma origem) e, com E2E=1, o fluxo da
+      # sessão no navegador, sem violação da CSP
+      - name: Testar as imagens de produção, a stack do docker-compose e o fluxo no navegador
         env:
           IMAGEM_API: criptovision-api:ci
           IMAGEM_FRONTEND: criptovision-frontend:ci
+          E2E: "1"
         run: bash scripts/testar-stack.sh
+
+      # o rastro do Playwright (telas, rede e console de cada passo) para
+      # entender uma falha. Só tem dados descartáveis da stack de teste
+      - name: Guardar o rastro do teste ponta a ponta
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rastro-playwright
+          path: frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -4,6 +4,7 @@ import { ErroDaApi } from './cliente-http'
 import {
   MENSAGEM_GENERICA,
   MENSAGEM_SEM_CONEXAO,
+  MENSAGEM_SEM_RESPOSTA,
   codigoParaSuporte,
   deveRepetirConsulta,
   mensagemDoErro,
@@ -28,6 +29,11 @@ describe('mensagemDoErro', () => {
   it('trata falha do fetch como falta de conexão', () => {
     expect(mensagemDoErro(new TypeError('Failed to fetch'))).toBe(MENSAGEM_SEM_CONEXAO)
     expect(mensagemDoErro(new Error('outra coisa'))).toBe(MENSAGEM_GENERICA)
+  })
+
+  it('avisa quando o prazo de uma chamada acabou', () => {
+    expect(mensagemDoErro(new DOMException('Tempo esgotado', 'TimeoutError'))).toBe(MENSAGEM_SEM_RESPOSTA)
+    expect(mensagemDoErro(new DOMException('Cancelada', 'AbortError'))).toBe(MENSAGEM_GENERICA)
   })
 })
 

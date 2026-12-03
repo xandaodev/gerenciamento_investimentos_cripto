@@ -43,3 +43,9 @@
 .itemDaLista:hover {
   background: var(--surface-raised);
 }
+
+.erro {
+  margin-top: var(--espaco-3);
+  color: var(--down);
+  font-size: 13px;
+}

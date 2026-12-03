@@ -1,11 +1,12 @@
 import { Link } from 'react-router'
 
-import { useSessao } from '../sessao/sessao'
+import { mensagemDoErro } from '../api/erros'
+import { useSair } from '../sessao/useSair'
 import estilos from './Pagina.module.css'
 
 // "Mais" da barra inferior do celular: o que não cabe nos quatro atalhos
 export function PaginaMais() {
-  const { sair } = useSessao()
+  const { sair, saindo, erro } = useSair()
   return (
     <>
       <title>Mais · CriptoVision</title>
@@ -20,14 +21,20 @@ export function PaginaMais() {
           <button
             type="button"
             className={estilos.itemDaLista}
+            disabled={saindo}
             onClick={() => {
               void sair()
             }}
           >
-            Sair
+            {saindo ? 'Saindo…' : 'Sair'}
           </button>
         </li>
       </ul>
+      {erro ? (
+        <p className={estilos.erro} role="alert">
+          Não foi possível sair: {mensagemDoErro(erro)}
+        </p>
+      ) : null}
     </>
   )
 }
