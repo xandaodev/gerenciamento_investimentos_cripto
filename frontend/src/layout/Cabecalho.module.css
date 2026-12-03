@@ -1,0 +1,82 @@
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3) var(--espaco-6);
+  padding: 14px var(--espaco-8);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.navegacao {
+  flex: 1 1 auto;
+}
+
+.navegacao ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: var(--espaco-2) var(--espaco-3);
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+}
+
+.link:hover {
+  color: var(--text);
+}
+
+/* item ativo: sublinhado de 2px em accent (o NavLink põe aria-current) */
+.link[aria-current='page'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+
+/* tablet: a navegação desce para uma linha própria, inteira */
+@media (max-width: 1024px) {
+  .cabecalho {
+    padding: var(--espaco-3) var(--espaco-6);
+  }
+
+  .navegacao {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .ferramentas {
+    margin-left: auto;
+  }
+}
+
+/* celular: só logo, dólar e BRL/USD; navegação, nova transação e conta vão
+   para a barra inferior */
+@media (max-width: 640px) {
+  .cabecalho {
+    gap: var(--espaco-2);
+    padding: var(--espaco-3) var(--espaco-4);
+  }
+
+  .navegacao,
+  .somenteDesktop {
+    display: none;
+  }
+
+  .ferramentas {
+    gap: var(--espaco-2);
+  }
+}

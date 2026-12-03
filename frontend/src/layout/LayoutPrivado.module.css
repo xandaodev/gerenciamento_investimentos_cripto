@@ -1,0 +1,55 @@
+.pularParaConteudo {
+  position: absolute;
+  top: var(--espaco-2);
+  left: var(--espaco-2);
+  z-index: 30;
+  padding: var(--espaco-2) var(--espaco-4);
+  border-radius: var(--raio);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.pularParaConteudo:focus {
+  transform: none;
+}
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: 28px var(--espaco-8) 40px;
+}
+
+/* o foco vai para o <main> ao pular o cabeçalho; ali o contorno sobra */
+.conteudo:focus {
+  outline: none;
+}
+
+.rodape {
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  padding: 0 var(--espaco-8) var(--espaco-6);
+}
+
+@media (max-width: 1024px) {
+  .conteudo,
+  .rodape {
+    padding-right: var(--espaco-6);
+    padding-left: var(--espaco-6);
+  }
+}
+
+/* no celular, o fim da página fica acima da barra inferior (76px) */
+@media (max-width: 640px) {
+  .conteudo {
+    padding: var(--espaco-4) var(--espaco-4) var(--espaco-6);
+  }
+
+  .rodape {
+    padding: 0 var(--espaco-4) calc(76px + var(--espaco-4) + env(safe-area-inset-bottom));
+  }
+}

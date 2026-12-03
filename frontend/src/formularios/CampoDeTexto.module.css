@@ -1,0 +1,43 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rotulo {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.entrada {
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.entrada:focus-visible {
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.entrada[aria-invalid='true'] {
+  border-color: var(--down);
+}
+
+.numerica {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dica {
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.erro {
+  color: var(--down);
+  font-size: 12px;
+}

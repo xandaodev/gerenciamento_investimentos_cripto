@@ -1,0 +1,52 @@
+.menu {
+  position: relative;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.painel {
+  position: absolute;
+  top: calc(100% + var(--espaco-2));
+  right: 0;
+  z-index: 20;
+  min-width: 200px;
+  padding: var(--espaco-2) 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio);
+  background: var(--surface);
+}
+
+.login {
+  padding: var(--espaco-2) var(--espaco-4) var(--espaco-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.item {
+  display: block;
+  width: 100%;
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-4);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.item:hover {
+  background: var(--surface-raised);
+}

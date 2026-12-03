@@ -1,0 +1,38 @@
+.grupo {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio);
+  overflow: hidden;
+}
+
+.opcao {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 var(--espaco-3);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--fonte-mono);
+  font-size: 12px;
+}
+
+.opcao + .opcao {
+  border-left: 1px solid var(--border-strong);
+}
+
+.opcao:hover {
+  color: var(--text);
+}
+
+.opcao[aria-pressed='true'] {
+  background: var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* no toque, o alvo cresce até os 44px */
+@media (pointer: coarse) {
+  .opcao {
+    min-height: var(--alvo-de-toque);
+  }
+}

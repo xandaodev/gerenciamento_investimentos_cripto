@@ -1,0 +1,38 @@
+import type { RouteObject } from 'react-router'
+
+import { LayoutPrivado } from './layout/LayoutPrivado'
+import { PaginaDeAcesso } from './paginas/PaginaDeAcesso'
+import { PaginaDeErro } from './paginas/PaginaDeErro'
+import { PaginaEmConstrucao } from './paginas/PaginaEmConstrucao'
+import { PaginaMais } from './paginas/PaginaMais'
+import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
+import { RotaPrivada } from './sessao/RotaPrivada'
+
+// Todas as rotas do app (react-router em modo biblioteca, decisão AM). Ficam
+// numa lista para os testes montarem o mesmo app num createMemoryRouter.
+export const rotas: RouteObject[] = [
+  {
+    errorElement: <PaginaDeErro />,
+    children: [
+      { path: '/entrar', element: <PaginaDeAcesso titulo="Entrar" /> },
+      { path: '/cadastro', element: <PaginaDeAcesso titulo="Criar conta" /> },
+      {
+        element: <RotaPrivada />,
+        children: [
+          {
+            element: <LayoutPrivado />,
+            children: [
+              { index: true, element: <PaginaEmConstrucao titulo="Visão geral" etapa="2.7" /> },
+              { path: 'ativos', element: <PaginaEmConstrucao titulo="Ativos" etapa="2.8" /> },
+              { path: 'transacoes', element: <PaginaEmConstrucao titulo="Transações" etapa="2.9b" /> },
+              { path: 'transacoes/nova', element: <PaginaEmConstrucao titulo="Nova transação" etapa="2.9a" /> },
+              { path: 'simulacoes', element: <PaginaEmConstrucao titulo="Simulações" etapa="2.10" /> },
+              { path: 'mais', element: <PaginaMais /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <PaginaNaoEncontrada /> },
+    ],
+  },
+]

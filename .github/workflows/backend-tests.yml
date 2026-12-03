@@ -93,8 +93,16 @@ jobs:
             exit 1
           fi
 
+      # ESLint com typescript-eslint (regras com tipos), react-hooks e jsx-a11y
+      - name: Conferir o lint
+        run: npm run lint
+
       - name: Conferir os tipos
         run: npm run typecheck
+
+      # Vitest com jsdom e Testing Library
+      - name: Executar os testes
+        run: npm test
 
       - name: Gerar o build
         run: npm run build

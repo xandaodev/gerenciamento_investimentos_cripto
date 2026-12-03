@@ -1,0 +1,60 @@
+/* Botões (DESIGN.md §4). Servem em <button> e em <a>: um link que parece
+   botão continua sendo link para o leitor de tela */
+.primario,
+.secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-4);
+  border-radius: var(--raio);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* o primário é um por tela */
+.primario {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.primario:hover {
+  border-color: var(--text);
+}
+
+.secundario {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.secundario:hover {
+  border-color: var(--text-subtle);
+}
+
+/* botão só com ícone: sempre com aria-label */
+.icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alvo-de-toque);
+  height: var(--alvo-de-toque);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--raio);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.icone:hover {
+  color: var(--text);
+}
+
+.primario:disabled,
+.secundario:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

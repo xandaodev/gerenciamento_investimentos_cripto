@@ -1433,9 +1433,24 @@ Fora do Compose, a propriedade `server.forward-headers-strategy` fica em `none` 
 
 ### Frontend
 
-O frontend (`frontend/`) é uma SPA em Vite, React e TypeScript strict, com npm e lockfile. Na etapa 1.2 ele tem uma página só. A stack completa e as telas chegam na etapa 2.
+O frontend (`frontend/`) é uma SPA em Vite, React e TypeScript strict, com npm e lockfile. A base veio na etapa 2.5; as telas chegam da 2.6 à 2.10.
 
-A imagem (`frontend/Dockerfile`) tem dois estágios. O de build, em `node:24-alpine`, roda `npm ci`, a checagem de tipos e o build do Vite. O de runtime é um `caddy:2-alpine` sem root (UID `10001`), com os arquivos do root, que serve `/srv` na porta 8080 pelo `frontend/Caddyfile`:
+Organização de `frontend/src`, por assunto, com os testes (`*.test.ts(x)`) ao lado do código:
+
+* `api/`: o cliente gerado pelo Orval (`gerado/`), o `cliente-http.ts` (mutator), as mensagens de erro (`erros.ts`: o `detail` do `ProblemDetail` tem preferência; sem ele, uma frase pelo status; falha do `fetch` é falta de conexão) e o `QueryClient` (`cliente-de-consultas.ts`: repete só falha de rede e 5xx, até duas vezes; nunca repete escrita);
+* `rotas.tsx`: todas as rotas do `react-router` em modo biblioteca (decisão AM), numa lista que os testes montam num roteador em memória. As privadas passam pela `RotaPrivada`, que mostra um esqueleto enquanto a sessão é verificada e manda ao `/entrar` sem sessão, guardando de onde o usuário veio (`caminhoDeVolta` só aceita caminho do próprio app, nunca `//outro-site`). As telas ainda não feitas mostram "Em construção" com o item do plano;
+* `sessao/`: o formato da sessão (`verificando`, `anonima`, `autenticada`) e o provedor. Até a 2.6 o app usa `SESSAO_ANONIMA`; a 2.6 troca pelo controle de verdade;
+* `layout/`: cabeçalho (logo, navegação, dólar, BRL/USD, "Nova transação", menu da conta), barra inferior do celular e rodapé. Alocação, Alertas e Imposto de Renda ficam fora do menu até existirem (decisão I). Breakpoints de 640 e 1024px;
+* `estilos/`: os tokens do `DESIGN.md` como variáveis CSS (`tokens.css`) e o CSS global mínimo (`base.css`: reset, foco visível em `accent`, `.somente-leitor`, `.numero`). O resto é CSS Modules (decisão AN). As cores também estão em `tokens.ts`, para os gráficos em canvas; um teste confere que os dois arquivos batem;
+* `formatacao/`: `Decimal` com 34 dígitos e `HALF_UP`, o contexto do `DECIMAL128` do backend, e as regras do `DESIGN.md` §3 sem passar por `number` nem pelo `Intl`: pt-BR, sinal de menos U+2212, `+` só quando pedido, nunca `−0,00`, preço com 4 casas abaixo de 50, quantidade até 8 casas sem zeros à direita, datas `AAAA-MM-DD` sem `Date` (que mudaria o dia pelo fuso);
+* `moeda/`: a moeda de exibição (BRL por padrão), no `localStorage` até a 3.2 e sincronizada entre abas, e a conversão dos valores em USDT pela PTAX de venda (`useConversao`, `ValorEmMoeda`). Sem PTAX, em BRL, o valor aparece como um traço explicado, nunca convertido com taxa zero;
+* `formularios/`: `react-hook-form` com os schemas Zod gerados, `CampoDeTexto` (rótulo, `aria-invalid`, erro em `aria-describedby`) e `aplicarErrosDaApi`, que põe os `erros` do `ProblemDetail` nos campos e o resto no erro geral. O Zod fala português (`locales.ptBR`, com frases próprias para tamanho e campo vazio) e roda `jitless`: sem isso, ele testaria `new Function`, e a CSP acusaria a violação;
+* `graficos/`: o tema do `lightweight-charts` (decisão AG). Toda criação passa por `criarGrafico`, que desliga o `attributionLogo`: o logo injeta um `<style>`, que a CSP bloqueia. A atribuição que a licença pede fica no rodapé do layout (`AtribuicaoTradingView`, com `rel="noopener noreferrer"`);
+* `componentes/`: botões, controle segmentado (`aria-pressed`), esqueleto, estados vazio e de erro (`role="alert"`, com o `X-Request-Id` como código para o suporte) e ícones.
+
+Qualidade: `npm run lint` (ESLint com `typescript-eslint` `strictTypeChecked`, `react-hooks` e `jsx-a11y` `strict`), `npm run typecheck`, `npm test` (Vitest com jsdom e Testing Library) e `npm run build`, todos no job `frontend` do CI. O TypeScript é o 6.0 porque o `typescript-eslint` ainda não aceita o 7 (decisão AO); o `package.json` tem um `overrides` que deixa o `eslint-plugin-jsx-a11y`, que ainda declara só o ESLint 9, rodar no 10 (decisão AP).
+
+A imagem (`frontend/Dockerfile`) tem dois estágios. O de build, em `node:24-alpine`, roda `npm ci`, a checagem de tipos e o build do Vite (lint e testes rodam no CI, não na imagem). O de runtime é um `caddy:2-alpine` sem root (UID `10001`), com os arquivos do root, que serve `/srv` na porta 8080 pelo `frontend/Caddyfile`:
 
 * CSP estrita: scripts, estilos, fontes e chamadas só do próprio site, sem nada inline. Também manda `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` e `Cross-Origin-Opener-Policy`;
 * `/assets/*`, com hash no nome, em cache por um ano (`immutable`); o `index.html` sempre revalidado (`no-cache`);

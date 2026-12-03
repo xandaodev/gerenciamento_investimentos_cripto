@@ -1,0 +1,60 @@
+/*
+ * Tokens do sistema "terminal gelo" (docs/design/DESIGN.md §2).
+ *
+ * As cores também existem em src/estilos/tokens.ts, para os gráficos (o canvas
+ * não lê variáveis CSS); o teste tokens.test.ts confere que os dois arquivos
+ * têm os mesmos valores.
+ *
+ * Breakpoints (variáveis CSS não funcionam em @media, então ficam escritos nos
+ * módulos): celular até 640px, tablet até 1024px, desktop acima.
+ */
+:root {
+  /* cores */
+  --bg: #0b1115;
+  --surface: #111a1f;
+  --surface-raised: #142026;
+  --border: #1e2a31;
+  --border-strong: #2a3a42;
+  --text: #e3ecef;
+  --text-muted: #8fa3ad;
+  --text-subtle: #7f939c;
+  --accent: #8fd3e8;
+  --on-accent: #08202a;
+  --accent-tint-bg: #0f1e25;
+  --accent-tint-border: #23404c;
+  --up: #7fdba6;
+  --down: #f38d84;
+  --warning: #f2b880;
+  --warning-bg: #1f1a12;
+  --warning-border: #4a3a22;
+  --chart-grid: #1e2a31;
+  --bench-cdi: #c9d3d7;
+  --bench-ibov: #f2b880;
+  --bench-btc: #7f939c;
+  --alloc-1: #8fd3e8;
+  --alloc-2: #5e9db0;
+  --alloc-3: #3e6b7a;
+  --alloc-4: #2a3a42;
+
+  /* tipografia */
+  --fonte-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --fonte-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* espaço (múltiplos de 4) */
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 20px;
+  --espaco-6: 24px;
+  --espaco-8: 32px;
+
+  /* forma */
+  --raio: 4px;
+  --raio-chip: 3px;
+  --alvo-de-toque: 44px;
+
+  /* largura máxima do conteúdo */
+  --largura-conteudo: 1376px;
+  --largura-conteudo-estreito: 1240px;
+}

@@ -1,0 +1,56 @@
+/* só no celular (DESIGN.md §4): Início, Ativos, nova transação, Simular, Mais */
+.barra {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .barra {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+}
+
+.barra ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  height: 76px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-1);
+  min-height: var(--alvo-de-toque);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.item[aria-current='page'] {
+  color: var(--accent);
+}
+
+.novaTransacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto;
+  border-radius: var(--raio);
+  background: var(--accent);
+  color: var(--on-accent);
+}
