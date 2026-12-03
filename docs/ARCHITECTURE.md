@@ -97,6 +97,11 @@ Centraliza exceções de negócio e o tratamento das respostas de erro da aplica
 
 ```text
 br.com.criptovision
+├── cambio
+│   ├── client
+│   ├── model
+│   ├── repository
+│   └── service
 ├── config
 ├── controller
 │   └── v1
@@ -118,7 +123,7 @@ br.com.criptovision
 
 ### `config`
 
-* `AgendamentoConfiguration`: liga o `@EnableScheduling`. O único job agendado é a limpeza diária das sessões (`LimpezaDeSessoes`, veja "Sessão do frontend" na seção 6);
+* `AgendamentoConfiguration`: liga o `@EnableScheduling`. Os jobs agendados são a limpeza diária das sessões (`LimpezaDeSessoes`, veja "Sessão do frontend" na seção 6) e a atualização da PTAX (`AtualizacaoDoCambio`, seção 9.1);
 * `CotacaoConfiguration`: expõe um bean `Clock` (UTC), injetado onde há lógica dependente de tempo, o que permite controlar o tempo nos testes;
 * `OpenApiConfiguration`: metadados do Swagger, tags, o esquema de segurança `bearerAuth` e os dois grupos do OpenAPI: `v1` (`/api/v1/**`, em `/v3/api-docs/v1`, com servidor relativo `/` e só as tags usadas) e `atual` (o resto, em `/v3/api-docs/atual`). O `/v3/api-docs` sem grupo continua com tudo.
 
@@ -139,7 +144,8 @@ Em `controller.v1`, o contrato do frontend novo (`/api/v1`, decisão A do `PLANO
 * `CarteiraV1Controller`: `/api/v1/carteira/resumo` e `/api/v1/carteira/totais`;
 * `TransacaoV1Controller`: `/api/v1/transacoes`, com listagem paginada e filtros, e o CRUD;
 * `SessaoV1Controller`: `/api/v1/sessao` (login), `/renovacao` e `/encerramento`, a sessão do frontend com o token de renovação em cookie;
-* `ContaV1Controller`: `/api/v1/contas`, o cadastro, com as regras e o limite do `/auth/register`.
+* `ContaV1Controller`: `/api/v1/contas`, o cadastro, com as regras e o limite do `/auth/register`;
+* `CambioV1Controller`: `/api/v1/cambio/usd-brl`, a PTAX mais recente (seção 9.1).
 
 Os controllers v1 usam injeção por construtor e nunca devolvem entidades.
 
@@ -157,6 +163,16 @@ Classes atuais:
 * `CotacaoMercado`: cotação de um ativo (preço, variação de 24 horas, horário e indicação de cotação desatualizada);
 * `ResultadoCotacoes`: resultado de uma consulta em lote, com as cotações obtidas e os tickers indisponíveis;
 * `TickerNormalizer`: normalização de tickers e de nomes conhecidos.
+
+### `cambio`
+
+Contém o câmbio USD/BRL pela PTAX do Banco Central (seção 9.1).
+
+* `CambioService`: atualização (do dia seguinte ao último boletim gravado até hoje), gravação idempotente, a PTAX mais recente com a variação e a PTAX válida numa data;
+* `AtualizacaoDoCambio`: o agendamento (dias úteis, das 13h às 19h de Brasília) e a execução na subida, com o log e a métrica;
+* `PtaxClient` e `BcbPtaxClient`: a consulta à API Olinda, com `RestClient` e timeouts próprios;
+* `CambioPtax` (entidade da tabela `cambio_ptax`), `BoletimPtax` (boletim recebido da fonte) e `CambioUsdBrl` (o resultado da consulta);
+* `CambioPtaxRepository`.
 
 ### `dto`
 
@@ -450,9 +466,10 @@ V4__adiciona_versao_token.sql            versão dos tokens do usuário (revoga�
 V5__exclui_transacoes_com_o_usuario.sql  FK fk_transacoes_usuario com ON DELETE CASCADE
 V6__indice_historico_por_usuario.sql     índice (usuario_id, data, id) em transacoes
 V7__cria_sessoes_refresh.sql             tabela sessoes_refresh (sessão do frontend)
+V8__cria_cambio_ptax.sql                 tabela cambio_ptax (PTAX de fechamento, uma linha por dia útil)
 ```
 
-O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
+O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
 
 O Hibernate apenas valida o schema criado pelo Flyway:
 
@@ -468,6 +485,7 @@ As entidades persistidas atualmente são:
 Usuario
 Transacao
 SessaoRefresh
+CambioPtax
 ```
 
 Os objetos `Carteira` e `Moeda` existem apenas durante a execução dos cálculos.
@@ -1022,6 +1040,50 @@ A Binance recusa consultas de algumas regiões (os EUA, por exemplo) com HTTP `4
 
 ---
 
+## 9.1 Câmbio USD/BRL (PTAX do Banco Central)
+
+O pacote `cambio` guarda a PTAX de fechamento do dólar, a taxa oficial que o Banco Central publica uma vez por dia útil, por volta das 13h de Brasília (decisão N do `PLANO_ETAPAS.md`). Não é cotação em tempo real, e por isso a resposta sempre traz a data do boletim.
+
+**Fonte.** A API Olinda, recurso `CotacaoDolarPeriodo`, que traz compra, venda e o horário de cada boletim (a SGS 1, usada pelo Carteira Geral, só tem a venda). Formato conferido em 2026-12-03:
+
+```text
+GET https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)
+    ?@dataInicial='MM-dd-aaaa'&@dataFinalCotacao='MM-dd-aaaa'&$top=1000&$format=json&$select=cotacaoCompra,cotacaoVenda,dataHoraCotacao
+
+{"value":[{"cotacaoCompra":5.59060,"cotacaoVenda":5.59120,"dataHoraCotacao":"2026-12-02 13:03:17.77758"}]}
+```
+
+As taxas são números JSON com até 5 casas, lidos direto como `BigDecimal`; o horário é de Brasília, com 1 a 6 dígitos de fração, e vira UTC. Um período sem dia útil devolve a lista vazia. A URI é montada como texto, porque a Olinda espera as aspas, a arroba e o cifrão literais. O `BcbPtaxClient` recusa a resposta inteira (`CambioIndisponivelException`) se um boletim vier sem data, com data fora do formato, com taxa não positiva ou fora do `DECIMAL(12, 6)`.
+
+**Tabela.** `cambio_ptax` (V8): `data` (chave, o dia do boletim em Brasília), `compra` e `venda` em `DECIMAL(12, 6)` e `publicada_em` (UTC). O plano previa `DECIMAL(12, 4)`, a escala da PTAX oficial; a escala 6 guarda as 5 casas que a Olinda manda sem arredondar. Dia sem boletim (fim de semana, feriado) não tem linha, e não há calendário de feriados. É dado de mercado, não pessoal.
+
+**Atualização.** O `AtualizacaoDoCambio` roda:
+
+* na subida da API (`ApplicationReadyEvent`), no agendador do Spring, em segundo plano: a primeira carga não atrasa a API;
+* nos dias úteis, a cada 30 minutos das 13h às 19h30 de Brasília (`cambio.atualizacao-cron`, `0 0,30 13-19 * * MON-FRI`, fuso `America/Sao_Paulo`).
+
+Cada execução busca do dia seguinte ao último boletim gravado até hoje (em Brasília); com o boletim de hoje já gravado, não consulta nada. Na primeira vez, com a tabela vazia, busca desde 2009-01-01 em blocos de um ano (18 consultas), para cobrir qualquer data de transação aceita. Cada bloco é gravado assim que chega, então uma falha no meio da carga não perde os anteriores, e a próxima execução continua dali. A gravação é idempotente: datas já gravadas são ignoradas, porque o boletim de fechamento não muda. O `CambioService.atualizar` é `synchronized`, para a execução da subida e a agendada nunca se cruzarem; com mais de uma instância, entra a trava distribuída do #28.
+
+**Falhas.** O Banco Central fica fora do circuit breaker da Binance e tem timeouts próprios (`CAMBIO_CONNECT_TIMEOUT`, 5 s, e `CAMBIO_READ_TIMEOUT`, 30 s, porque um bloco de um ano tem uns 250 boletins). Uma requisição de usuário nunca consulta o Banco Central, só o banco de dados. Uma falha não apaga nada: vai para o log (WARN), conta em `criptovision.cambio.atualizacao` com `resultado=falha` e a API segue com o último boletim gravado. Erro inesperado (do banco, por exemplo) vai para o log como ERROR e também para `criptovision.erros.internos`.
+
+**Consulta.** `GET /api/v1/cambio/usd-brl` devolve o boletim mais recente: `data`, `venda`, `compra`, `variacao`, `dataAnterior` e `publicadaEm`. A variação compara a venda com a do boletim anterior gravado (não com o dia anterior do calendário): `(venda − vendaAnterior) × 100 ÷ vendaAnterior`, com 8 casas e `HALF_UP`, nula se não houver boletim anterior. Sem nenhum boletim gravado (a primeira carga não terminou), `503` em `ProblemDetail`.
+
+`CambioService.ptaxEm(data)` dá a PTAX válida numa data: a do boletim do dia ou, sem ele (fim de semana, feriado, hoje antes da publicação), a do último dia anterior com boletim. A série em BRL do gráfico de patrimônio (2.4e) e o IR vão usá-la; nesta etapa, o histórico não tem endpoint.
+
+### Configuração
+
+```properties
+cambio.bcb.base-url=${CAMBIO_BCB_BASE_URL:https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata}
+cambio.http.connect-timeout=${CAMBIO_CONNECT_TIMEOUT:5s}
+cambio.http.read-timeout=${CAMBIO_READ_TIMEOUT:30s}
+cambio.atualizar-na-subida=${CAMBIO_ATUALIZAR_NA_SUBIDA:true}
+cambio.atualizacao-cron=0 0,30 13-19 * * MON-FRI
+```
+
+Os dois perfis de teste apontam a URL para `http://localhost` e desligam a execução da subida e a agendada (`cambio.atualizacao-cron=-`): nenhum teste chama o Banco Central.
+
+---
+
 ## 10. Endpoints atuais
 
 ## Autenticação
@@ -1089,6 +1151,7 @@ POST   /api/v1/contas                 (público)
 POST   /api/v1/sessao                 (público: login)
 POST   /api/v1/sessao/renovacao       (cookie da sessão)
 POST   /api/v1/sessao/encerramento    (cookie da sessão)
+GET    /api/v1/cambio/usd-brl
 ```
 
 Contrato do frontend novo, ao lado dos endpoints acima, que não mudam (o Carteira Geral consome `/auth/login` e `/carteira/resumo`). Os cálculos e as regras são os mesmos; muda a forma:
@@ -1099,7 +1162,8 @@ Contrato do frontend novo, ao lado dos endpoints acima, que não mudam (o Cartei
 * o resumo traz, por ativo, o `custoTotal` exato (as simulações do front partem dele, decisão F) e a variação de 24 horas também em valor (`variacao24hValor`);
 * a listagem é paginada (`pagina` a partir de 0, `tamanho` de 1 a 100, padrão 20), da mais nova para a mais antiga, com filtros opcionais: `ticker` (normalizado como no cadastro), `tipo`, `de` (inclusivo) e `ate` (exclusivo), estes em ISO 8601 com fuso;
 * `POST` responde 201 com `Location: /api/v1/transacoes/{id}`;
-* o cadastro responde 201 só com o login, sem abrir a sessão: o frontend chama o login em seguida. A sessão está descrita em "Sessão do frontend" na seção 6.
+* o cadastro responde 201 só com o login, sem abrir a sessão: o frontend chama o login em seguida. A sessão está descrita em "Sessão do frontend" na seção 6;
+* o câmbio traz a data do boletim como `AAAA-MM-DD`, sem hora (seção 9.1).
 
 O caminho é literal: os Caddyfiles repassam `/api/*` sem tirar o prefixo, e o front chama a mesma origem.
 
@@ -1377,6 +1441,7 @@ Além das métricas que o Spring já publica (`http_server_requests`, com o stat
 | `criptovision.tentativas.bloqueadas` | `limite` (`login-por-ip`, `falhas-por-login`, `cadastro-por-ip`, `renovacao-por-ip`) | toda recusa `429` da proteção contra força bruta |
 | `criptovision.sessoes.reuso` | nenhuma | todo reuso de um token de renovação (a família inteira é revogada): sinal de cookie copiado |
 | `criptovision.cotacoes.provedor.indisponivel` | `resultado` (`cotacao_anterior`, `sem_cotacao`) | toda falha da Binance, pelo que a API fez: usou uma cotação anterior ou ficou sem cotação |
+| `criptovision.cambio.atualizacao` | `resultado` (`sucesso`, `falha`) | cada execução da atualização da PTAX que consultou ou tentou consultar o Banco Central. Falhas seguidas num dia útil à tarde deixam o câmbio no boletim anterior |
 
 As tags nunca levam IDs, tickers ou logins, para que o número de séries não cresça sem limite. Ticker desconhecido (`400`) não conta como falha do provedor.
 
@@ -1430,6 +1495,7 @@ Principais grupos:
 * `ContratoCarteiraGeralHttpTest` para o contrato lido pelo Carteira Geral, outro projeto do autor: o campo `token` do `POST /auth/login` e, no `GET /carteira/resumo`, `valorTotalCarteira` e `variacao24hCarteira` como números, `cotacoesAtualizadasEm` em ISO 8601 e `cotacoesParciais` como booleano.
 * `SessaoRefreshTest` (regras da entidade: validade de 7 dias, prazo de 30 dias da família, rotação, reuso e versão), `TokenDeRenovacaoTest` (tamanho, unicidade, vetor conhecido do SHA-256 e formato do cookie) e `SessaoPropertiesTest` (validação de `sessao.*`, atributos do cookie, o cookie sem `Secure` e a recusa de subir assim atrás de um proxy);
 * `SessaoV1HttpTest`, que verifica por `MockMvc`, com um relógio ajustável no contexto: o cadastro sem sessão e o limite dividido com o `/auth/register`; o login com o cookie (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path`), só o hash no banco, o token de acesso valendo nas rotas novas e antigas e expirando em 10 minutos; os contadores de falhas divididos com o `/auth/login`; a rotação; o reuso derrubando a família inteira, com a métrica; a validade de 7 dias renovada a cada uso e o prazo de 30 dias; o logout geral, a troca de senha e a exclusão da conta derrubando a renovação; o `403` sem `Origin`, com `Origin` de fora ou sem o cabeçalho próprio, sem gastar o token; o `429` da renovação; o encerramento de um dispositivo só; a limpeza; e as sessões na exportação, sem hash;
+* `BcbPtaxClientTest` (`MockRestServiceServer`: a URI da Olinda com as datas, os valores exatos, o horário de Brasília convertido para UTC, inclusive no horário de verão de 2009, o período sem boletim e as respostas recusadas); `CambioServiceTest` (com relógio fixo: o dia de Brasília, segunda antes e depois das 13h, o boletim de hoje já gravado, a primeira carga em 18 blocos, a falha no meio da carga, a gravação sem repetir datas, a variação e o feriado); e `CambioV1HttpTest` (o JSON do `/api/v1/cambio/usd-brl`, a variação nula sem boletim anterior, o `503` sem boletim e o `401`);
 * `ApiV1HttpTest`, que verifica por `MockMvc` o contrato do `/api/v1`: valores como texto (inclusive `"0"` e valores muito pequenos sem notação científica), datas com `Z`, o custo exato e os campos nulos de um ativo sem cotação no resumo, a paginação e a ordem da listagem, os filtros (ticker normalizado, tipo, período com fuso), os parâmetros inválidos, a recusa de número JSON e de texto fora do formato decimal, as validações e o `409` de sempre, e o `404` para transação de outro usuário em todas as operações; `DecimaisComoTextoV1Test`, que percorre os records de `dto.v1` e falha se algum `BigDecimal` estiver sem `@DecimalTexto` ou sem `@Schema(type = "string")`; e `ContratoOpenApiV1Test`, que compara o `/v3/api-docs/v1` com o `contratos/openapi-v1.json`.
 
 Essa suíte rápida, que não precisa de banco externo nem de Docker, pode ser executada dentro de `backend/` com:
@@ -1451,6 +1517,7 @@ Grupos atuais:
 * `BackupMysqlIT`, que constrói a imagem de `backup/Dockerfile` (em `../backup`, porque o Maven roda em `backend/`) e verifica, contra um MySQL que exige TLS e um bucket S3 de teste (`rclone serve s3`): que o backup chega cifrado ao servidor e ao bucket, sem nenhum texto do banco legível; o teste de restauração num MySQL temporário; a restauração com os valores de 18 casas exatos; a exigência de `--confirmar`; a recusa de uma senha errada; a restauração a partir do bucket quando o servidor perdeu os arquivos; e a recusa de rodar sem `BACKUP_SENHA`;
 * `ConexaoSeguraMysqlIT`, que verifica que o pool da aplicação conecta com TLS num MySQL que exige transporte seguro e que uma conexão sem TLS é recusada. O container dos testes roda com `--require-secure-transport=ON`, e a aplicação conecta com `sslMode=REQUIRED` e sem `allowPublicKeyRetrieval`, como no `docker-compose.yml`;
 * `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala), que valores no limite da validação são gravados e lidos sem perda e, na `sessoes_refresh`, o `ascii_bin`, o `DATETIME(6)`, os nulos, o hash único e o `CASCADE`;
+* `CambioMysqlIT`, que verifica a gravação idempotente da PTAX (duas atualizações com os mesmos boletins não duplicam nem alteram nada), o `DECIMAL(12, 6)` e os microssegundos da V8 e a PTAX de um feriado e de um fim de semana;
 * `RenovacaoConcorrenteMysqlIT`, com duas renovações do mesmo cookie: uma determinística, em que a segunda espera (no `PROCESSLIST`) a trava da primeira e depois encontra o token usado, e uma corrida real repetida 10 vezes. Em todas, só uma renovação passa, a outra é reuso, e o token que a vencedora criou também cai;
 * `ConcorrenciaTransacoesMysqlIT`, que executa o mesmo cenário do `ConcorrenciaTransacoesTest` (os dois herdam de `CenarioConcorrenciaTransacoes`) sob o REPEATABLE READ do InnoDB. Só ele detecta uma leitura comum feita antes do `SELECT ... FOR UPDATE`, porque o H2 não reproduz o snapshot de leitura do MySQL.
 

@@ -24,6 +24,9 @@
     "description" : "Cadastro de contas.",
     "name" : "Contas"
   }, {
+    "description" : "Câmbio USD/BRL pela PTAX do Banco Central.",
+    "name" : "Câmbio"
+  }, {
     "description" : "Login, renovação e logout do frontend. O token de renovação fica num cookie HttpOnly, que só é enviado para estas rotas.",
     "name" : "Sessão"
   }, {
@@ -31,6 +34,49 @@
     "name" : "Transações"
   } ],
   "paths" : {
+    "/api/v1/cambio/usd-brl" : {
+      "get" : {
+        "description" : "A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.",
+        "operationId" : "obterCambioUsdBrl",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CambioUsdBrl"
+                }
+              }
+            },
+            "description" : "Último boletim gravado."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Token ausente, inválido ou expirado."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemaApi"
+                }
+              }
+            },
+            "description" : "Nenhum boletim gravado ainda (a primeira carga não terminou)."
+          }
+        },
+        "security" : [ {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Obter o câmbio USD/BRL",
+        "tags" : [ "Câmbio" ]
+      }
+    },
     "/api/v1/carteira/resumo" : {
       "get" : {
         "description" : "Posições pelas cotações atuais. Um ativo sem cotação vem com os campos de mercado nulos e entra em ativosSemCotacao; o resumo nunca usa zero no lugar de uma cotação que falta.",
@@ -663,6 +709,48 @@
   },
   "components" : {
     "schemas" : {
+      "CambioUsdBrl" : {
+        "type" : "object",
+        "description" : "PTAX de fechamento do Banco Central: a taxa oficial do dólar, publicada uma vez por dia útil, por volta das 13h de Brasília. Não é cotação em tempo real; a interface sempre mostra a data do boletim.",
+        "properties" : {
+          "compra" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Taxa de compra, em reais por dólar.",
+            "example" : "5.5906"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Dia do boletim (Brasília).",
+            "example" : "2026-12-02"
+          },
+          "dataAnterior" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Dia do boletim anterior, base da variação. Nulo se não houver.",
+            "example" : "2026-12-01"
+          },
+          "publicadaEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Instante do boletim, em UTC.",
+            "example" : "2026-12-02T16:03:17.77758Z"
+          },
+          "variacao" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Variação percentual da venda sobre o boletim anterior (2.5 = 2,5%). Nula se não houver boletim anterior.",
+            "example" : "0.40584707"
+          },
+          "venda" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Taxa de venda, em reais por dólar. É a taxa exibida e usada nas conversões.",
+            "example" : "5.5912"
+          }
+        }
+      },
       "ContaCriada" : {
         "type" : "object",
         "description" : "A conta criada. A sessão não é aberta: o frontend faz o login em seguida.",

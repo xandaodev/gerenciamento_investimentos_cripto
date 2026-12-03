@@ -242,6 +242,24 @@ public class GlobalExceptionHandler {
             .body(problema);
     }
 
+    // nenhuma PTAX gravada ainda: a primeira carga do histórico não terminou
+    @ExceptionHandler(CambioIndisponivelException.class)
+    public ResponseEntity<ProblemDetail> tratarCambioIndisponivel(
+        CambioIndisponivelException ex,
+        HttpServletRequest request
+    ) {
+        ProblemDetail problema = criarProblema(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "Câmbio indisponível",
+            ex.getMessage(),
+            request
+        );
+
+        return ResponseEntity
+            .status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(problema);
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ProblemDetail> tratarArgumentoInvalido(
         IllegalArgumentException ex,

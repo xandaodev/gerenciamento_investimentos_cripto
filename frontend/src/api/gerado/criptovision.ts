@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CambioUsdBrl,
   ContaCriada,
   Credenciais,
   DadosDaNovaConta,
@@ -80,6 +81,120 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getObterCambioUsdBrlUrl = () => {
+
+
+
+
+  return `/api/v1/cambio/usd-brl`
+}
+
+/**
+ * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
+ * @summary Obter o câmbio USD/BRL
+ */
+export const obterCambioUsdBrl = async ( options?: Parameters<typeof clienteHttp>[1]): Promise<CambioUsdBrl> => {
+
+  return clienteHttp<CambioUsdBrl>(getObterCambioUsdBrlUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getObterCambioUsdBrlQueryKey = () => {
+    return [
+    `/api/v1/cambio/usd-brl`
+    ] as const;
+    }
+
+
+export const getObterCambioUsdBrlQueryOptions = <TData = Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError = ErrorType<ProblemaApi>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getObterCambioUsdBrlQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof obterCambioUsdBrl>>> = ({ signal }) => obterCambioUsdBrl({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ObterCambioUsdBrlQueryResult = NonNullable<Awaited<ReturnType<typeof obterCambioUsdBrl>>>
+export type ObterCambioUsdBrlQueryError = ErrorType<ProblemaApi>
+
+
+/**
+ * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
+ * @summary Obter o câmbio USD/BRL
+ */
+export function useObterCambioUsdBrl<TData = Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError = ErrorType<ProblemaApi>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterCambioUsdBrl>>,
+          TError,
+          Awaited<ReturnType<typeof obterCambioUsdBrl>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
+ * @summary Obter o câmbio USD/BRL
+ */
+export function useObterCambioUsdBrl<TData = Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError = ErrorType<ProblemaApi>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof obterCambioUsdBrl>>,
+          TError,
+          Awaited<ReturnType<typeof obterCambioUsdBrl>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
+ * @summary Obter o câmbio USD/BRL
+ */
+export function useObterCambioUsdBrl<TData = Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError = ErrorType<ProblemaApi>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
+ * @summary Obter o câmbio USD/BRL
+ */
+export function useObterCambioUsdBrl<TData = Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError = ErrorType<ProblemaApi>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof obterCambioUsdBrl>>, TError, TData>>, request?: SecondParameter<typeof clienteHttp>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getObterCambioUsdBrlQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getObterResumoUrl = () => {
 

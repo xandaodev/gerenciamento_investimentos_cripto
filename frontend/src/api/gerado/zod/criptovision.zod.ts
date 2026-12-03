@@ -8,6 +8,13 @@
 import * as zod from 'zod';
 
 /**
+ * A PTAX de fechamento mais recente (taxa de venda, exibida, e de compra), com a variação sobre o boletim anterior. É a taxa oficial do Banco Central, publicada uma vez por dia útil: não é tempo real, por isso traz a data do boletim.
+ * @summary Obter o câmbio USD/BRL
+ */
+export const ObterCambioUsdBrlResponse = zod.unknown()
+
+
+/**
  * Posições pelas cotações atuais. Um ativo sem cotação vem com os campos de mercado nulos e entra em ativosSemCotacao; o resumo nunca usa zero no lugar de uma cotação que falta.
  * @summary Obter o resumo da carteira
  */

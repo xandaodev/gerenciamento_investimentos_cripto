@@ -32,6 +32,15 @@ public class MetricasCriptoVision {
      */
     public static final String REUSO_DE_SESSAO = "criptovision.sessoes.reuso";
 
+    /**
+     * Execuções da atualização da PTAX, por resultado ({@code sucesso} ou {@code falha}).
+     * Falhas seguidas num dia útil depois das 13h deixam o câmbio com o boletim anterior.
+     */
+    public static final String ATUALIZACAO_DO_CAMBIO = "criptovision.cambio.atualizacao";
+
+    public static final String RESULTADO_SUCESSO = "sucesso";
+    public static final String RESULTADO_FALHA = "falha";
+
     private final MeterRegistry registro;
 
     public MetricasCriptoVision(MeterRegistry registro) {
@@ -57,6 +66,11 @@ public class MetricasCriptoVision {
 
     public void reusoDeSessao() {
         Counter.builder(REUSO_DE_SESSAO).register(registro).increment();
+    }
+
+    /** @param resultado {@link #RESULTADO_SUCESSO} ou {@link #RESULTADO_FALHA} */
+    public void atualizacaoDoCambio(String resultado) {
+        contador(ATUALIZACAO_DO_CAMBIO, "resultado", resultado).increment();
     }
 
     private Counter contador(String nome, String tag, String valor) {

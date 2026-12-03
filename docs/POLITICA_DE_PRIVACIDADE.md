@@ -8,7 +8,7 @@
 > - A seção "Notas para a revisão", no fim, lista o que ainda precisa ser decidido. Ela não faz parte do texto final.
 > - Ao publicar, remova este aviso e as notas, e preencha a versão e a data abaixo.
 >
-> Rascunho escrito a partir do comportamento da API em 2026-11-27 (item #10 do ROADMAP) e atualizado em 2026-12-02 com a sessão do aplicativo (cookie de sessão e registros das sessões).
+> Rascunho escrito a partir do comportamento da API em 2026-11-27 (item #10 do ROADMAP) e atualizado em 2026-12-02 com a sessão do aplicativo (cookie de sessão e registros das sessões) e em 2026-12-03 com o Banco Central como fonte do câmbio (sem dados pessoais).
 
 # Política de Privacidade do CriptoVision
 
@@ -77,6 +77,7 @@ Alguns serviços externos participam do funcionamento do CriptoVision. A tabela 
 | **Hospedagem**: `[PROVEDOR DA VPS]`, em `[PAÍS/REGIÃO]` | Rodar a aplicação e o banco de dados | Todos os dados da seção 2, armazenados no servidor | Sim. Atua como operador, seguindo as nossas instruções |
 | **Armazenamento dos backups**: `[PROVEDOR DO BUCKET: Cloudflare R2, Backblaze B2 ou AWS S3]`, em `[PAÍS/REGIÃO]` | Guardar uma cópia dos backups fora do servidor | Os backups, **cifrados com AES-256 antes do envio**. A chave nunca é enviada ao provedor, que não consegue ler o conteúdo | Sim, mas ilegíveis para o provedor. Atua como operador |
 | **Binance** (dados públicos de mercado) | Obter os preços e a variação de 24 horas das criptomoedas | Só os códigos dos ativos (como `BTC`). A consulta é feita pelo servidor, não pelo seu navegador | **Não.** A Binance não recebe o seu login, o seu IP nem as suas transações |
+| **Banco Central do Brasil** (PTAX, dados públicos) | Obter a cotação oficial do dólar em reais, para exibir e converter valores | Só o período de datas pedido. A consulta é feita pelo servidor, periodicamente, e nunca a partir de uma ação sua | **Não** |
 | **PLANEJADO. Fonte das cotações do Ibovespa e do CDI**: `[FONTE, por exemplo B3 ou Banco Central (SGS)]` | Comparar a carteira com o Ibovespa e o CDI | Só os índices e as datas pedidos. A consulta é feita pelo servidor | **Não** |
 | **PLANEJADO. Reconhecimento de voz do navegador** (Web Speech API) | Transcrever o ditado do diário | O **áudio** da sua fala. No Google Chrome, ele é enviado aos servidores do **Google**; no Microsoft Edge, aos da **Microsoft**. Outros navegadores podem usar outros provedores ou processar no próprio aparelho | Sim (a sua voz). O provedor do navegador trata o áudio sob a política dele: [Google](`[LINK DA POLÍTICA DO GOOGLE]`), [Microsoft](`[LINK DA POLÍTICA DA MICROSOFT]`). O ditado só começa quando você ativa o microfone, e o CriptoVision só recebe o texto |
 | **PLANEJADO. Envio de e-mails**: `[PROVEDOR SMTP]`, em `[PAÍS/REGIÃO]` | Entregar os alertas por e-mail | O seu e-mail e o conteúdo do alerta (ativo e preço) | Sim. Atua como operador |

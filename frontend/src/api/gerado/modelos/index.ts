@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './cambioUsdBrl';
 export * from './contaCriada';
 export * from './credenciais';
 export * from './dadosDaNovaConta';

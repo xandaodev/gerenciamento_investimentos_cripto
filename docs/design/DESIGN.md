@@ -74,7 +74,7 @@ Regras:
 
 - Locale `pt-BR` sempre: `R$ 45.986,40`, `US$ 68.420,00`, `+1,62%`, `0,0412 BTC`.
 - Seletor **BRL/USD** global no cabeçalho; converte todos os valores monetários pelo câmbio USD/BRL atual vindo do backend.
-- Cotação do dólar sempre visível no cabeçalho: `US$ 1 = R$ 5,40 +0,32%` (no celular, `USD R$ 5,40`).
+- Cotação do dólar sempre visível no cabeçalho, **sempre com a data do boletim**: `US$ 1 = R$ 5,40 +0,32% · PTAX de 02/12` (no celular, `USD R$ 5,40 · 02/12`). É a PTAX de fechamento do Banco Central (`GET /api/v1/cambio/usd-brl`, taxa de venda), publicada uma vez por dia útil por volta das 13h, não uma cotação em tempo real; uma dica (tooltip) explica isso. A variação compara com o boletim anterior (decisão N do `PLANO_ETAPAS.md`, com o ajuste do autor).
 - Preços abaixo de 50 (na moeda exibida) com 4 casas; demais com 2. Quantidades com até 6–8 casas, sem zeros à direita.
 - Desvios de alocação em pontos percentuais: `+7,5 p.p.`
 - **Modo privacidade:** botão de olho no cabeçalho. Ativo, troca todo valor monetário e toda quantidade por `••••••` (inclusive eixos e tooltips de gráficos). Porcentagens continuam visíveis. A preferência é salva por usuário no backend.
