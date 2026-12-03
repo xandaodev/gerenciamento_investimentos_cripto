@@ -706,14 +706,14 @@ O `POST /auth/logout` encerra todas as sessões, e não só a do dispositivo atu
 O frontend não guarda token em `localStorage`. O login (`POST /api/v1/sessao`) devolve um token de acesso curto no corpo, que o frontend guarda só na memória, e um token de renovação num cookie que o JavaScript não lê:
 
 ```text
-POST /api/v1/sessao            login e senha → { tokenAcesso, expiraEm } + Set-Cookie
+POST /api/v1/sessao            login e senha → { login, tokenAcesso, expiraEm } + Set-Cookie
         ↓ (token de acesso no Authorization: Bearer, 10 minutos)
 POST /api/v1/sessao/renovacao  cookie → token de acesso novo + cookie novo (o anterior deixa de valer)
         ↓
 POST /api/v1/sessao/encerramento  cookie → família revogada + cookie apagado
 ```
 
-**Token de acesso.** É o mesmo JWT do `/auth/login` (as mesmas claims, aceito em todas as rotas pelo `SecurityFilter`), com validade de 10 minutos (`sessao.validade-acesso`). O `TokenService.emitir` recebe a validade, e o `expiraEm` da resposta é o `exp` do token.
+**Token de acesso.** É o mesmo JWT do `/auth/login` (as mesmas claims, aceito em todas as rotas pelo `SecurityFilter`), com validade de 10 minutos (`sessao.validade-acesso`). O `TokenService.emitir` recebe a validade, e o `expiraEm` da resposta é o `exp` do token. A resposta do login e da renovação traz também o `login` normalizado da conta (decisão AQ): é como o frontend, que recupera a sessão pelo cookie ao abrir, sabe quem está conectado.
 
 **Token de renovação.** 256 bits do `SecureRandom` em base64url (43 caracteres, `TokenDeRenovacao`). O banco guarda só o SHA-256 (`sessoes_refresh.hash_token`): um vazamento do banco não entrega sessões. Cada login abre uma família. Cada token vale 7 dias (`sessao.validade-renovacao`), contados da criação, e a família vale no máximo 30 dias desde o login (`sessao.validade-maxima`), mesmo com uso contínuo (decisão AC).
 
@@ -745,6 +745,8 @@ O `Path` faz o navegador mandar o cookie só para as rotas da sessão. O prefixo
 **Limite.** A renovação tem limite por IP (`seguranca.tentativas.renovacao-por-ip`, 60 por minuto), com `429` e `Retry-After`. A recusa não gasta o token.
 
 **Limpeza.** O `LimpezaDeSessoes` roda todo dia às 04:30 UTC (`sessao.limpeza-cron`) e apaga as famílias cujo prazo máximo passou há mais de 7 dias (`sessao.retencao-apos-expirar`). Até lá, um token antigo ainda é reconhecido como reuso. Uma falha da limpeza vai para o log como `ERROR` e para a métrica `criptovision.erros.internos`. Os perfis de teste desligam o agendamento (`sessao.limpeza-cron=-`) e chamam `SessaoService.excluirFamiliasExpiradas` direto.
+
+**No navegador (etapa 2.6).** Quem usa a sessão é o gerenciador do frontend (`frontend/src/sessao/gerenciador.ts`), descrito na seção "Frontend": token de acesso só em memória, recuperação pelo cookie ao abrir o app, toda troca do cookie (login, renovação e encerramento) serializada entre as abas pela Web Locks API (decisão AB) e entrar e sair avisados às outras abas pelo `BroadcastChannel`.
 
 **OSIV.** Com o `open-in-view` padrão, o usuário autenticado no login já está no contexto de persistência quando o `abrir` o trava, e o `bloquearPorId` devolve a mesma instância sem reler a versão. Se um logout cair entre a senha e o `abrir`, a família nasce com a versão antiga e a primeira renovação a recusa: a falha é para o lado seguro.
 
@@ -1433,13 +1435,14 @@ Fora do Compose, a propriedade `server.forward-headers-strategy` fica em `none` 
 
 ### Frontend
 
-O frontend (`frontend/`) é uma SPA em Vite, React e TypeScript strict, com npm e lockfile. A base veio na etapa 2.5; as telas chegam da 2.6 à 2.10.
+O frontend (`frontend/`) é uma SPA em Vite, React e TypeScript strict, com npm e lockfile. A base veio na etapa 2.5, o login, o cadastro e a sessão na 2.6; as outras telas chegam da 2.7 à 2.10.
 
 Organização de `frontend/src`, por assunto, com os testes (`*.test.ts(x)`) ao lado do código:
 
-* `api/`: o cliente gerado pelo Orval (`gerado/`), o `cliente-http.ts` (mutator), as mensagens de erro (`erros.ts`: o `detail` do `ProblemDetail` tem preferência; sem ele, uma frase pelo status; falha do `fetch` é falta de conexão) e o `QueryClient` (`cliente-de-consultas.ts`: repete só falha de rede e 5xx, até duas vezes; nunca repete escrita);
+* `api/`: o cliente gerado pelo Orval (`gerado/`), o `cliente-http.ts` (o mutator, descrito abaixo em "Sessão no navegador"; um erro vira `ErroDaApi`, com o `ProblemDetail`, o `X-Request-Id` e, num `429`, os segundos do `Retry-After`), as mensagens de erro (`erros.ts`: o `detail` do `ProblemDetail` tem preferência; sem ele, uma frase pelo status; falha do `fetch` é falta de conexão) e o `QueryClient` (`cliente-de-consultas.ts`: repete só falha de rede e 5xx, até duas vezes; nunca repete escrita);
 * `rotas.tsx`: todas as rotas do `react-router` em modo biblioteca (decisão AM), numa lista que os testes montam num roteador em memória. As privadas passam pela `RotaPrivada`, que mostra um esqueleto enquanto a sessão é verificada e manda ao `/entrar` sem sessão, guardando de onde o usuário veio (`caminhoDeVolta` só aceita caminho do próprio app, nunca `//outro-site`). As telas ainda não feitas mostram "Em construção" com o item do plano;
-* `sessao/`: o formato da sessão (`verificando`, `anonima`, `autenticada`) e o provedor. Até a 2.6 o app usa `SESSAO_ANONIMA`; a 2.6 troca pelo controle de verdade;
+* `sessao/`: o gerenciador da sessão (`gerenciador.ts`, descrito abaixo), o contexto do React que o acompanha (`sessao.tsx`, com `useSyncExternalStore`), a `RotaPrivada` e o `useSair`. A sessão está `verificando` (ao abrir o app), `anonima` (com o motivo: `sem-sessao`, `expirou` ou `saiu`), `autenticada` (com o login) ou `indisponivel` (a verificação ficou sem resposta: a tela mostra o erro e "Tentar de novo");
+* `paginas/acesso/`: as telas de entrar (`/entrar`) e de criar conta (`/cadastro`), numa moldura comum que leva quem já está conectado de volta à tela pedida e mostra um esqueleto enquanto a sessão é verificada. Os formulários usam os schemas Zod gerados (`AbrirSessaoBody` e `CadastrarContaBody`, este com uma frase própria para o padrão do login), `method="post"` (se o JavaScript falhar, a senha não vai para a URL), os `autocomplete` dos gerenciadores de senha e o `CampoDeSenha`, com o botão "Mostrar" (`aria-pressed`). O `409` do cadastro vai para o campo do login; um `429` para o botão de enviar até o fim do `Retry-After` (`useContagemRegressiva`);
 * `layout/`: cabeçalho (logo, navegação, dólar, BRL/USD, "Nova transação", menu da conta), barra inferior do celular e rodapé. Alocação, Alertas e Imposto de Renda ficam fora do menu até existirem (decisão I). Breakpoints de 640 e 1024px;
 * `estilos/`: os tokens do `DESIGN.md` como variáveis CSS (`tokens.css`) e o CSS global mínimo (`base.css`: reset, foco visível em `accent`, `.somente-leitor`, `.numero`). O resto é CSS Modules (decisão AN). As cores também estão em `tokens.ts`, para os gráficos em canvas; um teste confere que os dois arquivos batem;
 * `formatacao/`: `Decimal` com 34 dígitos e `HALF_UP`, o contexto do `DECIMAL128` do backend, e as regras do `DESIGN.md` §3 sem passar por `number` nem pelo `Intl`: pt-BR, sinal de menos U+2212, `+` só quando pedido, nunca `−0,00`, preço com 4 casas abaixo de 50, quantidade até 8 casas sem zeros à direita, datas `AAAA-MM-DD` sem `Date` (que mudaria o dia pelo fuso);
@@ -1448,7 +1451,20 @@ Organização de `frontend/src`, por assunto, com os testes (`*.test.ts(x)`) ao 
 * `graficos/`: o tema do `lightweight-charts` (decisão AG). Toda criação passa por `criarGrafico`, que desliga o `attributionLogo`: o logo injeta um `<style>`, que a CSP bloqueia. A atribuição que a licença pede fica no rodapé do layout (`AtribuicaoTradingView`, com `rel="noopener noreferrer"`);
 * `componentes/`: botões, controle segmentado (`aria-pressed`), esqueleto, estados vazio e de erro (`role="alert"`, com o `X-Request-Id` como código para o suporte) e ícones.
 
-Qualidade: `npm run lint` (ESLint com `typescript-eslint` `strictTypeChecked`, `react-hooks` e `jsx-a11y` `strict`), `npm run typecheck`, `npm test` (Vitest com jsdom e Testing Library) e `npm run build`, todos no job `frontend` do CI. O TypeScript é o 6.0 porque o `typescript-eslint` ainda não aceita o 7 (decisão AO); o `package.json` tem um `overrides` que deixa o `eslint-plugin-jsx-a11y`, que ainda declara só o ESLint 9, rodar no 10 (decisão AP).
+Qualidade: `npm run lint` (ESLint com `typescript-eslint` `strictTypeChecked`, `react-hooks` e `jsx-a11y` `strict`), `npm run typecheck`, `npm test` (Vitest com jsdom e Testing Library) e `npm run build`, todos no job `frontend` do CI. O teste ponta a ponta (`npm run e2e`, Playwright, decisão AH) fica em `frontend/e2e`: um Chromium de verdade faz o fluxo da sessão (criar conta, entrar, recarregar, duas abas abertas juntas, sair, senha errada e entrar de novo) contra a stack do `scripts/testar-stack.sh`, que o roda com `E2E=1` no job `imagem` do CI. Ele falha em qualquer violação da CSP (o evento `securitypolicyviolation`, ouvido por um script que o Playwright injeta fora do alcance da CSP, e o console) e em erro de JavaScript; antes do fluxo, ele confere que um `<style>` injetado é mesmo recusado, para a vigilância não passar em branco. Sem `E2E_URL`, ele usa a stack local (`http://localhost:5173`).
+
+#### Sessão no navegador
+
+O `gerenciador.ts` usa a sessão do backend (seção 6, "Sessão do frontend"):
+
+* **Token só em memória.** O token de acesso fica numa variável do gerenciador, nunca no `localStorage` nem no `sessionStorage`, onde um script injetado o leria. Ao abrir o app (`App.tsx`, antes da primeira tela), uma renovação recupera a sessão pelo cookie `HttpOnly`; o `iniciar` não repete a renovação se for chamado de novo (o `StrictMode` monta duas vezes).
+* **Renovação antes de vencer.** A validade do token conta a partir da hora do servidor (cabeçalho `Date` da resposta), e o prazo é marcado no relógio da máquina: um relógio errado não faz renovar a cada chamada. A próxima chamada depois de `expiraEm − 30 s` renova antes. Uma validade estranha (negativa ou menor que 1 minuto) deixa a renovação só para o `401`. Uma aba parada não renova.
+* **401.** O `clienteHttp` manda o token só para rotas da mesma origem que não sejam as públicas (`/api/v1/sessao*` e `/api/v1/contas`). Um `401` pede ao gerenciador um token novo (`tokenRecusado`): se outra chamada já renovou, ele devolve o token novo sem renovar; senão, renova. A chamada é repetida uma vez; um segundo `401` vai para quem chamou. Chamadas recusadas juntas esperam a mesma renovação. Um `401` da renovação encerra a sessão (`expirou`).
+* **Trava entre abas.** Login, renovação e encerramento rodam dentro de `navigator.locks.request('criptovision.sessao')`: duas abas nunca trocam o cookie ao mesmo tempo, porque o servidor trataria isso como reuso (decisão AB). Uma renovação que esperou a trava e encontra outro token (um login acabou de acontecer) não renova. Sem a Web Locks API, a trava vale só dentro da aba (`travaDaAba`).
+* **Entre abas.** Entrar e sair avisam as outras abas pelo `BroadcastChannel('criptovision.sessao')`, só com `{tipo: 'entrou' | 'saiu'}`, sem token. Quem recebe `saiu` esquece o token; quem recebe `entrou` larga o que tinha e renova pelo cookie (pode ser outra conta). Mensagens de outro formato são ignoradas.
+* **Sair.** O encerramento precisa ser confirmado pelo servidor: sem resposta, a sessão continua e o menu mostra o erro (`useSair`), porque o cookie seguiria valendo. Depois de sair, o `/entrar` não guarda a tela anterior.
+* **Cache.** Sair, a sessão expirar, entrar e trocar de conta limpam o cache do TanStack Query (`aoTrocarDeConta`).
+* **CSRF.** O `enviarParaApi` manda o `X-CriptoVision-Sessao: 1` em toda chamada a `/api/v1/sessao*`; o navegador manda o `Origin`. O TypeScript é o 6.0 porque o `typescript-eslint` ainda não aceita o 7 (decisão AO); o `package.json` tem um `overrides` que deixa o `eslint-plugin-jsx-a11y`, que ainda declara só o ESLint 9, rodar no 10 (decisão AP).
 
 A imagem (`frontend/Dockerfile`) tem dois estágios. O de build, em `node:24-alpine`, roda `npm ci`, a checagem de tipos e o build do Vite (lint e testes rodam no CI, não na imagem). O de runtime é um `caddy:2-alpine` sem root (UID `10001`), com os arquivos do root, que serve `/srv` na porta 8080 pelo `frontend/Caddyfile`:
 

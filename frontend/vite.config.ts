@@ -6,7 +6,10 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // só a 5173: é a origem que a sessão aceita (SESSAO_ORIGENS); noutra porta,
+    // entrar daria 403. Ocupada (o container do frontend no ar), o Vite avisa
     port: 5173,
+    strictPort: true,
     proxy: {
       '/api': 'http://localhost:8080',
     },

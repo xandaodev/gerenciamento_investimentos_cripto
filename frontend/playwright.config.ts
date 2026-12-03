@@ -3,8 +3,9 @@ import { defineConfig, devices } from '@playwright/test'
 // Teste ponta a ponta (decisão AH): um fluxo só (criar conta, entrar, a visão
 // geral, recarregar, várias abas e sair), num Chromium de verdade, contra a stack
 // do scripts/testar-stack.sh, que o roda com E2E=1 e passa o endereço do
-// frontend em E2E_URL. Para rodar contra a stack local (docker compose up),
-// basta npm run e2e, que usa o http://localhost:5173.
+// frontend em E2E_URL. Sem E2E_URL, usa a stack local (http://localhost:5173),
+// mas cada execução cria uma conta de teste no banco dela: prefira a stack
+// descartável do script.
 //
 // O endereço é "localhost", e não 127.0.0.1: é a origem do app em SESSAO_ORIGENS,
 // e o Chromium aceita o cookie Secure da sessão em http://localhost.

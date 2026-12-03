@@ -142,7 +142,7 @@ Ações: "Criar alerta neste preço", "Salvar cenário". Aviso: não considera t
 
 ## 6. Telas ainda não desenhadas
 
-Seguem este mesmo sistema quando forem feitas: Login e cadastro, Transações (lista geral com filtros), Imposto de Renda, Configurações (perfil, privacidade, canais de alerta, sessões, exportar/excluir dados), estados vazios e de erro, carregamento (skeletons com `surface`), e o painel de Nova transação no desktop.
+Seguem este mesmo sistema quando forem feitas. Login e cadastro já existem (etapa 2.6, sem desenho): um cartão estreito no centro (`surface`, borda `border`; no celular, sem a moldura), logo, título, campos com rótulo, a senha com o botão "Mostrar" e um botão primário na largura toda. Faltam: Transações (lista geral com filtros), Imposto de Renda, Configurações (perfil, privacidade, canais de alerta, sessões, exportar/excluir dados), estados vazios e de erro, carregamento (skeletons com `surface`), e o painel de Nova transação no desktop.
 
 ## 7. Como ler os arquivos `telas/*.dc.html`
 
