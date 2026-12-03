@@ -166,6 +166,13 @@ class TaxaTransacaoHttpTest {
             """)
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.erros[0].campo").value("corretora"));
+        // DEL (0x7F) também é caractere de controle, como no \p{Cntrl} de antes
+        cadastrar("""
+            {"ticker": "BTC", "tipo": "COMPRA", "quantidade": "1", "precoUnitario": "100",
+             "corretora": "Bin\\u007fance"}
+            """)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.erros[0].campo").value("corretora"));
     }
 
     @Test

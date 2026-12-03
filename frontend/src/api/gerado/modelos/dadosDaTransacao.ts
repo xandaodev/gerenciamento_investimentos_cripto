@@ -16,7 +16,7 @@ export interface DadosDaTransacao {
      * @minLength 0
      * @maxLength 60
      * @nullable
-     * @pattern ^[^\p{Cntrl}]*$
+     * @pattern ^[^\x00-\x1F\x7F]*$
      */
   corretora?: string | null;
   /**

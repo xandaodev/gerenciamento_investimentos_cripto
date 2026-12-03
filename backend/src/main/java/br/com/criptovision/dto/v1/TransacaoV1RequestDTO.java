@@ -114,9 +114,12 @@ public record TransacaoV1RequestDTO(
         maxLength = 60,
         nullable = true
     )
-    // validada depois do construtor compacto, que tira os espaços das pontas
+    // validada depois do construtor compacto, que tira os espaços das pontas.
+    // O pattern vai para o contrato e para o Zod gerado do front, então usa a
+    // sintaxe comum ao Java e ao JavaScript: [\x00-\x1F\x7F] é exatamente o
+    // \p{Cntrl} do Java, que o JavaScript não entende
     @Size(max = 60, message = "A corretora deve possuir no máximo 60 caracteres.")
-    @Pattern(regexp = "^[^\\p{Cntrl}]*$", message = "A corretora não pode conter caracteres de controle.")
+    @Pattern(regexp = "^[^\\x00-\\x1F\\x7F]*$", message = "A corretora não pode conter caracteres de controle.")
     String corretora
 ) {
 

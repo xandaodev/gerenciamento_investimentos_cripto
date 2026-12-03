@@ -187,7 +187,7 @@ export const cadastrarTransacaoBodyCorretoraMin = 0;
 export const cadastrarTransacaoBodyCorretoraMax = 60;
 
 
-export const cadastrarTransacaoBodyCorretoraRegExp = new RegExp('^[^\\p{Cntrl}]*$', 'u');
+export const cadastrarTransacaoBodyCorretoraRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const cadastrarTransacaoBodyPrecoUnitarioRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const cadastrarTransacaoBodyQuantidadeRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const cadastrarTransacaoBodyTaxaRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
@@ -243,7 +243,7 @@ export const alterarTransacaoBodyCorretoraMin = 0;
 export const alterarTransacaoBodyCorretoraMax = 60;
 
 
-export const alterarTransacaoBodyCorretoraRegExp = new RegExp('^[^\\p{Cntrl}]*$', 'u');
+export const alterarTransacaoBodyCorretoraRegExp = new RegExp('^[^\\x00-\\x1F\\x7F]*$');
 export const alterarTransacaoBodyPrecoUnitarioRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const alterarTransacaoBodyQuantidadeRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const alterarTransacaoBodyTaxaRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
