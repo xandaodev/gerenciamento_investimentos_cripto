@@ -1,5 +1,6 @@
 package br.com.criptovision.integracao;
 
+import br.com.criptovision.model.OrigemTransacao;
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
 import br.com.criptovision.model.SessaoRefresh;
@@ -153,6 +154,64 @@ class MigracoesMysqlIT {
             """, String.class);
 
         assertThat(colunas).containsExactly("usuario_id", "data", "id");
+    }
+
+    @Test
+    void transacoesDevemTerTaxaCorretoraEOrigemComOsPadroesDaV9() {
+        // o ddl-auto=validate não confere padrão, tamanho nem CHECK: a garantia da V9 é aqui
+        List<Map<String, Object>> colunas = jdbcTemplate.queryForList("""
+            SELECT COLUMN_NAME AS coluna, DATA_TYPE AS tipo, IS_NULLABLE AS nulavel,
+                   COLUMN_DEFAULT AS padrao, CHARACTER_MAXIMUM_LENGTH AS tamanho,
+                   NUMERIC_PRECISION AS precisao, NUMERIC_SCALE AS escala
+            FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'transacoes'
+              AND COLUMN_NAME IN ('taxa', 'corretora', 'origem')
+            ORDER BY COLUMN_NAME
+            """);
+
+        assertThat(colunas).hasSize(3);
+        Map<String, Object> corretora = colunas.get(0);
+        Map<String, Object> origem = colunas.get(1);
+        Map<String, Object> taxa = colunas.get(2);
+
+        assertThat(corretora.get("tipo")).isEqualTo("varchar");
+        assertThat(((Number) corretora.get("tamanho")).intValue()).isEqualTo(60);
+        assertThat(corretora.get("nulavel")).isEqualTo("YES");
+
+        assertThat(origem.get("tipo")).isEqualTo("varchar");
+        assertThat(((Number) origem.get("tamanho")).intValue()).isEqualTo(20);
+        assertThat(origem.get("nulavel")).isEqualTo("NO");
+        assertThat(origem.get("padrao")).isEqualTo("MANUAL");
+
+        assertThat(taxa.get("tipo")).isEqualTo("decimal");
+        assertThat(((Number) taxa.get("precisao")).intValue()).isEqualTo(38);
+        assertThat(((Number) taxa.get("escala")).intValue()).isEqualTo(18);
+        assertThat(taxa.get("nulavel")).isEqualTo("NO");
+        assertThat(new BigDecimal(String.valueOf(taxa.get("padrao")))).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void transacaoGravadaSemAsColunasNovasDeveFicarComTaxaZeroEOrigemManual() {
+        // como as linhas que já existiam quando a V9 rodou
+        Usuario usuario = usuarioRepository.saveAndFlush(
+            new Usuario("conta.v9", "senha-criptografada")
+        );
+        jdbcTemplate.update("""
+            INSERT INTO transacoes (ticker, quantidade, preco_unitario, data, tipo, usuario_id)
+            VALUES ('BTC', 1, 100, '2026-01-01 10:00:00', 'COMPRA', ?)
+            """, usuario.getId());
+
+        Transacao lida = transacaoRepository.findAllByUsuarioOrderByDataAscIdAsc(usuario).getFirst();
+        assertThat(lida.getTaxa()).isEqualByComparingTo("0");
+        assertThat(lida.getCorretora()).isNull();
+        assertThat(lida.getOrigem()).isEqualTo(OrigemTransacao.MANUAL);
+
+        // o CHECK recusa uma taxa negativa gravada direto no banco
+        assertThatThrownBy(() -> jdbcTemplate.update(
+            "UPDATE transacoes SET taxa = -1 WHERE id = ?", lida.getId()
+        )).isInstanceOf(org.springframework.dao.DataAccessException.class)
+            .hasMessageContaining("ck_transacoes_taxa_nao_negativa");
     }
 
     @Test

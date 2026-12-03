@@ -1,5 +1,6 @@
 package br.com.criptovision.dto;
 
+import br.com.criptovision.model.OrigemTransacao;
 import br.com.criptovision.model.TipoTransacao;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -61,7 +62,16 @@ public record ExportacaoDadosDTO(
         BigDecimal precoUnitario,
 
         @Schema(description = "Data da operação, em UTC.", example = "2025-03-10T17:00:00Z")
-        OffsetDateTime data
+        OffsetDateTime data,
+
+        @Schema(description = "Taxa da operação, em USDT.", example = "0.5")
+        BigDecimal taxa,
+
+        @Schema(description = "Corretora informada.", example = "Binance", nullable = true)
+        String corretora,
+
+        @Schema(description = "De onde veio a transação.", example = "MANUAL")
+        OrigemTransacao origem
     ) {
     }
 

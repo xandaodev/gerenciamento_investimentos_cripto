@@ -21,3 +21,4 @@ export * from './sessaoAberta';
 export * from './tipoTransacao';
 export * from './totaisDaCarteira';
 export * from './transacaoDoUsuario';
+export * from './transacaoDoUsuarioOrigem';

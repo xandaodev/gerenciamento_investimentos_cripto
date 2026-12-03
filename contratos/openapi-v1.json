@@ -626,7 +626,7 @@
         "tags" : [ "Transações" ]
       },
       "put" : {
-        "description" : "Substitui os dados da transação. Sem data, ela mantém a que já tinha.",
+        "description" : "Substitui os dados da transação, inclusive a taxa e a corretora (sem elas, a transação fica sem taxa e sem corretora). Sem data, ela mantém a que já tinha. A origem não muda.",
         "operationId" : "alterarTransacao",
         "parameters" : [ {
           "in" : "path",
@@ -809,6 +809,14 @@
         "type" : "object",
         "description" : "Dados para cadastrar ou alterar uma transação. Valores em USDT, como texto decimal.",
         "properties" : {
+          "corretora" : {
+            "type" : [ "string", "null" ],
+            "description" : "Corretora onde a operação foi feita, até 60 caracteres. Opcional: sem ela (ou em branco), a transação fica sem corretora, inclusive na alteração.",
+            "example" : "Binance",
+            "maxLength" : 60,
+            "minLength" : 0,
+            "pattern" : "^[^\\p{Cntrl}]*$"
+          },
           "data" : {
             "type" : [ "string", "null" ],
             "format" : "date-time",
@@ -827,6 +835,13 @@
             "format" : "decimal",
             "description" : "Quantidade negociada, maior que zero, com até 18 casas decimais.",
             "example" : "0.015",
+            "pattern" : "^-?\\d{1,40}(\\.\\d{1,40})?$"
+          },
+          "taxa" : {
+            "type" : [ "string", "null" ],
+            "format" : "decimal",
+            "description" : "Taxa da operação, em USDT, maior ou igual a zero, com até 18 casas decimais. Na compra, soma ao custo; na venda, sai do valor recebido e não pode passar do valor da venda (quantidade × preço). Opcional: sem ela, a taxa é zero, inclusive na alteração.",
+            "example" : "0.96",
             "pattern" : "^-?\\d{1,40}(\\.\\d{1,40})?$"
           },
           "ticker" : {
@@ -1136,6 +1151,11 @@
         "type" : "object",
         "description" : "Uma compra ou venda registrada. Valores em USDT, como texto decimal.",
         "properties" : {
+          "corretora" : {
+            "type" : [ "string", "null" ],
+            "description" : "Corretora, se informada.",
+            "example" : "Binance"
+          },
           "data" : {
             "type" : "string",
             "format" : "date-time",
@@ -1148,6 +1168,12 @@
             "description" : "Identificador da transação.",
             "example" : 42
           },
+          "origem" : {
+            "type" : "string",
+            "description" : "De onde veio a transação.",
+            "enum" : [ "MANUAL", "IMPORTACAO_CSV", "API" ],
+            "example" : "MANUAL"
+          },
           "precoUnitario" : {
             "type" : "string",
             "format" : "decimal",
@@ -1159,6 +1185,12 @@
             "format" : "decimal",
             "description" : "Quantidade negociada.",
             "example" : "0.015"
+          },
+          "taxa" : {
+            "type" : "string",
+            "format" : "decimal",
+            "description" : "Taxa da operação, em USDT. Zero quando não informada.",
+            "example" : "0.96"
           },
           "ticker" : {
             "type" : "string",
@@ -1173,7 +1205,7 @@
           "valorTotal" : {
             "type" : "string",
             "format" : "decimal",
-            "description" : "Valor da operação (quantidade × preço unitário).",
+            "description" : "Valor bruto da operação (quantidade × preço unitário), sem a taxa.",
             "example" : "960"
           }
         }

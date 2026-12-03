@@ -114,8 +114,14 @@ export const ListarTransacoesResponse = zod.unknown()
  * Registra uma compra ou venda. A data é opcional e pode estar no passado: a venda precisa de saldo na própria data, e as transações posteriores precisam continuar válidas.
  * @summary Cadastrar transação
  */
+export const cadastrarTransacaoBodyCorretoraMin = 0;
+export const cadastrarTransacaoBodyCorretoraMax = 60;
+
+
+export const cadastrarTransacaoBodyCorretoraRegExp = new RegExp('^[^\\p{Cntrl}]*$', 'u');
 export const cadastrarTransacaoBodyPrecoUnitarioRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const cadastrarTransacaoBodyQuantidadeRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
+export const cadastrarTransacaoBodyTaxaRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const cadastrarTransacaoBodyTickerMin = 0;
 export const cadastrarTransacaoBodyTickerMax = 20;
 
@@ -124,9 +130,11 @@ export const cadastrarTransacaoBodyTickerRegExp = new RegExp('^[A-Z0-9]+$');
 
 
 export const CadastrarTransacaoBody = zod.object({
+  "corretora": zod.string().min(cadastrarTransacaoBodyCorretoraMin).max(cadastrarTransacaoBodyCorretoraMax).regex(cadastrarTransacaoBodyCorretoraRegExp).nullish().describe('Corretora onde a operação foi feita, até 60 caracteres. Opcional: sem ela (ou em branco), a transação fica sem corretora, inclusive na alteração.'),
   "data": zod.iso.datetime({"offset":true}).nullish().describe('Data e hora da operação, em ISO 8601 com fuso, como "2025-03-10T14:00:00-03:00". Opcional: sem ela, vale o momento do cadastro e, na alteração, a data atual da transação. Não pode estar no futuro nem ser anterior a 2009-01-03.'),
   "precoUnitario": zod.stringFormat('decimal', cadastrarTransacaoBodyPrecoUnitarioRegExp).describe('Preço unitário, maior que zero, com até 18 casas decimais.'),
   "quantidade": zod.stringFormat('decimal', cadastrarTransacaoBodyQuantidadeRegExp).describe('Quantidade negociada, maior que zero, com até 18 casas decimais.'),
+  "taxa": zod.stringFormat('decimal', cadastrarTransacaoBodyTaxaRegExp).nullish().describe('Taxa da operação, em USDT, maior ou igual a zero, com até 18 casas decimais. Na compra, soma ao custo; na venda, sai do valor recebido e não pode passar do valor da venda (quantidade × preço). Opcional: sem ela, a taxa é zero, inclusive na alteração.'),
   "ticker": zod.string().min(cadastrarTransacaoBodyTickerMin).max(cadastrarTransacaoBodyTickerMax).regex(cadastrarTransacaoBodyTickerRegExp).describe('Símbolo do ativo. É normalizado para letras maiúsculas.'),
   "tipo": zod.enum(['COMPRA', 'VENDA']).describe('Natureza da operação.')
 }).describe('Dados para cadastrar ou alterar uma transação. Valores em USDT, como texto decimal.')
@@ -155,15 +163,21 @@ export const BuscarTransacaoResponse = zod.unknown()
 
 
 /**
- * Substitui os dados da transação. Sem data, ela mantém a que já tinha.
+ * Substitui os dados da transação, inclusive a taxa e a corretora (sem elas, a transação fica sem taxa e sem corretora). Sem data, ela mantém a que já tinha. A origem não muda.
  * @summary Alterar transação
  */
 export const AlterarTransacaoParams = zod.object({
   "id": zod.int()
 })
 
+export const alterarTransacaoBodyCorretoraMin = 0;
+export const alterarTransacaoBodyCorretoraMax = 60;
+
+
+export const alterarTransacaoBodyCorretoraRegExp = new RegExp('^[^\\p{Cntrl}]*$', 'u');
 export const alterarTransacaoBodyPrecoUnitarioRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const alterarTransacaoBodyQuantidadeRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
+export const alterarTransacaoBodyTaxaRegExp = new RegExp('^-?\\d{1,40}(\\.\\d{1,40})?$');
 export const alterarTransacaoBodyTickerMin = 0;
 export const alterarTransacaoBodyTickerMax = 20;
 
@@ -172,9 +186,11 @@ export const alterarTransacaoBodyTickerRegExp = new RegExp('^[A-Z0-9]+$');
 
 
 export const AlterarTransacaoBody = zod.object({
+  "corretora": zod.string().min(alterarTransacaoBodyCorretoraMin).max(alterarTransacaoBodyCorretoraMax).regex(alterarTransacaoBodyCorretoraRegExp).nullish().describe('Corretora onde a operação foi feita, até 60 caracteres. Opcional: sem ela (ou em branco), a transação fica sem corretora, inclusive na alteração.'),
   "data": zod.iso.datetime({"offset":true}).nullish().describe('Data e hora da operação, em ISO 8601 com fuso, como "2025-03-10T14:00:00-03:00". Opcional: sem ela, vale o momento do cadastro e, na alteração, a data atual da transação. Não pode estar no futuro nem ser anterior a 2009-01-03.'),
   "precoUnitario": zod.stringFormat('decimal', alterarTransacaoBodyPrecoUnitarioRegExp).describe('Preço unitário, maior que zero, com até 18 casas decimais.'),
   "quantidade": zod.stringFormat('decimal', alterarTransacaoBodyQuantidadeRegExp).describe('Quantidade negociada, maior que zero, com até 18 casas decimais.'),
+  "taxa": zod.stringFormat('decimal', alterarTransacaoBodyTaxaRegExp).nullish().describe('Taxa da operação, em USDT, maior ou igual a zero, com até 18 casas decimais. Na compra, soma ao custo; na venda, sai do valor recebido e não pode passar do valor da venda (quantidade × preço). Opcional: sem ela, a taxa é zero, inclusive na alteração.'),
   "ticker": zod.string().min(alterarTransacaoBodyTickerMin).max(alterarTransacaoBodyTickerMax).regex(alterarTransacaoBodyTickerRegExp).describe('Símbolo do ativo. É normalizado para letras maiúsculas.'),
   "tipo": zod.enum(['COMPRA', 'VENDA']).describe('Natureza da operação.')
 }).describe('Dados para cadastrar ou alterar uma transação. Valores em USDT, como texto decimal.')

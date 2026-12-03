@@ -81,7 +81,40 @@ public class Transacao {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Usuario usuario;
 
-    //private double taxa;
+    // taxa da operação, em USDT (como o preço). Na compra, soma ao custo; na venda,
+    // sai do valor recebido. Zero quando não informada
+    @Schema(
+        description = "Taxa da operação, em USDT, com até 18 casas decimais. Na compra, soma "
+            + "ao custo; na venda, sai do valor recebido.",
+        example = "0.5"
+    )
+    @Column(
+        nullable = false,
+        precision = 38,
+        scale = 18
+    )
+    private BigDecimal taxa = BigDecimal.ZERO;
+
+    @Schema(
+        description = "Corretora onde a operação foi feita, como o usuário a escreveu.",
+        example = "Binance",
+        nullable = true
+    )
+    @Column(length = 60)
+    private String corretora;
+
+    // definida pelo servidor: os endpoints atuais e o /api/v1 gravam MANUAL.
+    // VARCHAR, como na V9, e não o ENUM do MySQL que o Hibernate usaria por padrão. O
+    // columnDefinition só muda o tipo esperado pelo validate; um @JdbcTypeCode(VARCHAR)
+    // faria o Hibernate gravar o ordinal ("0") em vez do nome
+    @Schema(
+        description = "De onde veio a transação. Definida pelo servidor.",
+        example = "MANUAL",
+        accessMode = Schema.AccessMode.READ_ONLY
+    )
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20)")
+    private OrigemTransacao origem = OrigemTransacao.MANUAL;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY) // AUTO_INCREMENT
@@ -115,7 +148,24 @@ public class Transacao {
 
     public void setData(LocalDateTime data){ this.data = data; }
 
-    //public double getTaxa(){ return taxa; }
+    public BigDecimal getTaxa() { return taxa; }
+
+    /** Null vira zero: taxa não informada é taxa nenhuma. */
+    public void setTaxa(BigDecimal taxa) {
+        this.taxa = taxa == null ? BigDecimal.ZERO : taxa;
+    }
+
+    public String getCorretora() { return corretora; }
+    public void setCorretora(String corretora) { this.corretora = corretora; }
+
+    public OrigemTransacao getOrigem() { return origem; }
+    public void setOrigem(OrigemTransacao origem) { this.origem = origem; }
+
+    /** Valor bruto da operação: quantidade × preço unitário, sem a taxa. */
+    @JsonIgnore
+    public BigDecimal getValorBruto() {
+        return quantidade.multiply(precoUnitario);
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

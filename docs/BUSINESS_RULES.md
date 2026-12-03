@@ -29,6 +29,9 @@ Cada transação contém:
 ticker
 quantidade
 preço unitário
+taxa
+corretora (opcional)
+origem
 tipo
 data
 identificador
@@ -36,6 +39,13 @@ usuário proprietário
 ```
 
 Cada transação pertence obrigatoriamente a um único usuário. O proprietário não é escolhido no corpo da requisição; ele é obtido do JWT autenticado.
+
+### Taxa, corretora e origem
+
+* **Taxa:** em USDT, como o preço (decisão AE do `PLANO_ETAPAS.md`). Maior ou igual a zero, com até 20 dígitos inteiros e 18 casas decimais. Na compra, soma ao custo (seção 6); na venda, sai do valor recebido (seção 10) e não pode passar do valor bruto da venda (quantidade × preço). Taxa cobrada em outra cripto (como BNB) fica para a importação: até lá, o usuário converte o valor para USDT ou lança a quantidade líquida. Sem taxa informada, ela é zero; as transações anteriores à etapa 2.4a ficaram com taxa zero, o que não mudou nenhum cálculo delas.
+* **Corretora:** texto livre e opcional, até 60 caracteres, sem caracteres de controle. Os espaços das pontas são tirados, e uma corretora em branco vira "sem corretora". Não entra em nenhum cálculo.
+* **Origem:** de onde a transação veio: `MANUAL` (lançada pelo usuário), `IMPORTACAO_CSV` ou `API` (a importação, ainda não implementada). É definida pelo servidor: o cliente não a envia, e um valor enviado é ignorado. Nunca muda depois da criação.
+* **Onde entram:** só o `/api/v1` recebe a taxa e a corretora. O `POST /transacoes` atual grava taxa zero e nenhuma corretora, e o `PUT /transacoes/{id}` atual **preserva** as duas, em vez de zerá-las. No `/api/v1`, o `PUT` substitui as duas pelo que vier (sem elas, taxa zero e nenhuma corretora). As respostas do `/transacoes` atual ganharam os três campos (mudança aditiva, com números em JSON).
 
 ### Ticker
 
@@ -283,6 +293,8 @@ Os endpoints `POST /transacoes` e `PUT /transacoes/{id}` utilizam `TransacaoRequ
 - tipo restrito a `COMPRA` ou `VENDA`;
 - data opcional, com as regras da seção "Data da operação" abaixo.
 
+No `/api/v1`, também a taxa (opcional, maior ou igual a zero, 20 dígitos inteiros e 18 casas decimais, como texto) e a corretora (opcional, até 60 caracteres). Taxa negativa, taxa de venda maior que o valor da venda ou corretora inválida respondem `400`, e nada é gravado. No `PUT /transacoes/{id}` atual, que preserva a taxa, uma alteração que deixaria a taxa preservada maior que o valor da venda também responde `400`.
+
 O ID não é recebido pelo DTO: na criação ele é gerado pelo banco, e na atualização o original é preservado.
 
 ### Data da operação
@@ -322,13 +334,16 @@ SA = saldo atual
 CA = custo da posição atual
 QC = quantidade comprada
 PC = preço unitário da compra
+TC = taxa da compra (zero se não houver)
 ```
 
 ### Custo da nova compra
 
 ```text
-custo da nova compra = QC × PC
+custo da nova compra = QC × PC + TC
 ```
+
+A taxa faz parte do que foi pago pela posição, então sobe o custo e o preço médio. Exemplo: 0,5 BTC a 60.000 USDT com 15 USDT de taxa custam 30.015 USDT, e o preço médio fica em 60.030 USDT.
 
 ### Novo saldo
 
@@ -444,6 +459,8 @@ O custo é reduzido na mesma proporção do saldo:
 novo custo = CA × novo saldo ÷ SA
 ```
 
+A taxa da venda não muda o custo do que fica: ela só reduz o valor recebido (seção 10).
+
 Essa é a única divisão do motor financeiro. Ela é feita com 34 dígitos significativos e `HALF_UP`, então o erro dela é desprezível. Quando todo o saldo é vendido, o novo custo é exatamente zero (veja a seção 11).
 
 ### Preço médio após a venda
@@ -517,8 +534,10 @@ Isso equivale a quantidade vendida × preço médio, mas sem usar o preço médi
 ### Valor recebido
 
 ```text
-valor recebido = quantidade vendida × preço da venda
+valor recebido = quantidade vendida × preço da venda − taxa da venda
 ```
+
+O valor recebido é o líquido, depois da taxa, e nunca é negativo: a taxa da venda não pode passar do valor bruto (quantidade × preço).
 
 ### Lucro da operação
 
@@ -837,8 +856,8 @@ O endpoint devolve, em JSON, três totais calculados pelos preços das operaçõ
 | Campo | Regra |
 | --- | --- |
 | `custoDasPosicoes` | soma do custo da posição (seção 2) de cada ativo ainda na carteira: quanto do dinheiro está aplicado hoje, pelo preço pago |
-| `totalAportado` | soma de quantidade × preço unitário de todas as compras desde o início |
-| `totalRecebidoEmVendas` | soma de quantidade × preço unitário de todas as vendas |
+| `totalAportado` | soma de quantidade × preço unitário + taxa de todas as compras desde o início: o que saiu do bolso |
+| `totalRecebidoEmVendas` | soma de quantidade × preço unitário − taxa de todas as vendas: o que entrou, já sem as taxas |
 | `moeda` | sempre `USDT`, a moeda dos preços (seção 26). Não há conversão para reais |
 
 Exemplo: comprar 1 BTC por 50.000 USDT e depois vender 0,5 BTC por 40.000 USDT dá custo das posições de 25.000 (o custo do 0,5 BTC restante), total aportado de 50.000 e total recebido em vendas de 20.000.
@@ -1120,7 +1139,7 @@ Para cada ativo:
 
 ```text
 total aportado =
-soma de quantidade × preço unitário das compras
+soma de quantidade × preço unitário + taxa das compras
 ```
 
 Somente transações do tipo `COMPRA` são consideradas.
@@ -1133,7 +1152,6 @@ Ela não desconta:
 
 * vendas;
 * retiradas;
-* taxas;
 * lucro realizado;
 * posição já encerrada.
 
@@ -1215,9 +1233,8 @@ Os endpoints anteriores ao `/api/v1` continuam devolvendo números JSON, porque 
 
 A aplicação ainda não possui regras completas para:
 
-* taxas de compra;
-* taxas de venda;
 * taxas de saque;
+* taxas cobradas em outra criptomoeda (como BNB): até a importação, o usuário converte o valor para USDT;
 * impostos;
 * lucro realizado acumulado;
 * custo por exchange;

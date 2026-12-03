@@ -1,5 +1,6 @@
 package br.com.criptovision.dto.v1;
 
+import br.com.criptovision.model.OrigemTransacao;
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -35,10 +36,25 @@ public record TransacaoV1DTO(
     @Schema(
         type = "string",
         format = "decimal",
-        description = "Valor da operação (quantidade × preço unitário).",
+        description = "Valor bruto da operação (quantidade × preço unitário), sem a taxa.",
         example = "960"
     )
     BigDecimal valorTotal,
+
+    @DecimalTexto
+    @Schema(
+        type = "string",
+        format = "decimal",
+        description = "Taxa da operação, em USDT. Zero quando não informada.",
+        example = "0.96"
+    )
+    BigDecimal taxa,
+
+    @Schema(description = "Corretora, se informada.", example = "Binance", nullable = true)
+    String corretora,
+
+    @Schema(description = "De onde veio a transação.", example = "MANUAL")
+    OrigemTransacao origem,
 
     @Schema(description = "Data e hora da operação, em UTC.", example = "2026-12-02T17:30:00Z")
     Instant data
@@ -51,7 +67,10 @@ public record TransacaoV1DTO(
             transacao.getTipo(),
             transacao.getQuantidade(),
             transacao.getPrecoUnitario(),
-            transacao.getQuantidade().multiply(transacao.getPrecoUnitario()),
+            transacao.getValorBruto(),
+            transacao.getTaxa(),
+            transacao.getCorretora(),
+            transacao.getOrigem(),
             // a coluna guarda a data em UTC, sem fuso: aqui ela ganha o "Z"
             transacao.getData().toInstant(ZoneOffset.UTC)
         );

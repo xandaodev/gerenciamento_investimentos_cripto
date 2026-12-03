@@ -80,6 +80,20 @@ class CarteiraServiceTotaisTest {
     }
 
     @Test
+    void taxasDevemEntrarNoAportadoESairDoRecebido() {
+        operar("BTC", "1", "50000", TipoTransacao.COMPRA).setTaxa(new BigDecimal("50"));
+        operar("BTC", "0.5", "40000", TipoTransacao.VENDA).setTaxa(new BigDecimal("20"));
+
+        TotaisCarteiraDTO totais = calcular();
+
+        // o que saiu do bolso na compra e o que entrou na venda, já sem as taxas
+        assertThat(totais.totalAportado()).isEqualByComparingTo("50050");
+        assertThat(totais.totalRecebidoEmVendas()).isEqualByComparingTo("19980");
+        // metade do custo de 50.050 fica: a taxa da venda não mexe nele
+        assertThat(totais.custoDasPosicoes()).isEqualByComparingTo("25025");
+    }
+
+    @Test
     void deveDevolverZerosParaCarteiraVazia() {
         TotaisCarteiraDTO totais = calcular();
 
@@ -105,12 +119,13 @@ class CarteiraServiceTotaisTest {
             .calcularTotais(usuario);
     }
 
-    private void operar(String ticker, String quantidade, String preco, TipoTransacao tipo) {
+    private Transacao operar(String ticker, String quantidade, String preco, TipoTransacao tipo) {
         Transacao transacao = new Transacao(
             ticker, new BigDecimal(quantidade), new BigDecimal(preco), tipo
         );
         transacao.setId((long) historico.size() + 1);
         transacao.setData(LocalDateTime.of(2026, 1, 1, 10, 0).plusMinutes(historico.size()));
         historico.add(transacao);
+        return transacao;
     }
 }

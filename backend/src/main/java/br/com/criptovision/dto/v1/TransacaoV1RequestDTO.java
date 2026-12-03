@@ -2,12 +2,14 @@ package br.com.criptovision.dto.v1;
 
 import br.com.criptovision.dto.TransacaoRequestDTO;
 import br.com.criptovision.model.TipoTransacao;
+import br.com.criptovision.model.Transacao;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
@@ -83,16 +85,73 @@ public record TransacaoV1RequestDTO(
         example = "2025-03-10T14:00:00-03:00",
         nullable = true
     )
-    OffsetDateTime data
+    OffsetDateTime data,
+
+    @DecimalTexto
+    @Schema(
+        type = "string",
+        format = "decimal",
+        description = "Taxa da operação, em USDT, maior ou igual a zero, com até 18 casas "
+            + "decimais. Na compra, soma ao custo; na venda, sai do valor recebido e não pode "
+            + "passar do valor da venda (quantidade × preço). Opcional: sem ela, a taxa é zero, "
+            + "inclusive na alteração.",
+        example = "0.96",
+        pattern = DecimalTextoJson.FORMATO,
+        nullable = true
+    )
+    @PositiveOrZero(message = "A taxa não pode ser negativa.")
+    @Digits(
+        integer = 20,
+        fraction = 18,
+        message = "A taxa deve possuir no máximo 20 dígitos inteiros e 18 casas decimais."
+    )
+    BigDecimal taxa,
+
+    @Schema(
+        description = "Corretora onde a operação foi feita, até 60 caracteres. Opcional: sem "
+            + "ela (ou em branco), a transação fica sem corretora, inclusive na alteração.",
+        example = "Binance",
+        maxLength = 60,
+        nullable = true
+    )
+    // validada depois do construtor compacto, que tira os espaços das pontas
+    @Size(max = 60, message = "A corretora deve possuir no máximo 60 caracteres.")
+    @Pattern(regexp = "^[^\\p{Cntrl}]*$", message = "A corretora não pode conter caracteres de controle.")
+    String corretora
 ) {
 
     public TransacaoV1RequestDTO {
         if (ticker != null) {
             ticker = ticker.trim().toUpperCase(Locale.ROOT);
         }
+        if (corretora != null) {
+            corretora = corretora.strip();
+            if (corretora.isEmpty()) {
+                corretora = null;
+            }
+        }
     }
 
-    public TransacaoRequestDTO paraRequisicaoAtual() {
-        return new TransacaoRequestDTO(ticker, quantidade, precoUnitario, tipo, data);
+    /** Sem taxa nem corretora. */
+    public TransacaoV1RequestDTO(
+        String ticker,
+        TipoTransacao tipo,
+        BigDecimal quantidade,
+        BigDecimal precoUnitario,
+        OffsetDateTime data
+    ) {
+        this(ticker, tipo, quantidade, precoUnitario, data, null, null);
+    }
+
+    /**
+     * A transação com todos os dados, inclusive a taxa e a corretora. A data vai para UTC
+     * (ou fica nula, para o CarteiraService completar). A origem é definida pelo servidor.
+     */
+    public Transacao paraEntidade() {
+        Transacao transacao =
+            new TransacaoRequestDTO(ticker, quantidade, precoUnitario, tipo, data).toEntity();
+        transacao.setTaxa(taxa);
+        transacao.setCorretora(corretora);
+        return transacao;
     }
 }

@@ -91,7 +91,7 @@ O frontend novo usa o `/api/v1`, ao lado das rotas acima, que não mudam. Os cá
 | `GET` | `/api/v1/carteira/resumo` | Resumo com cotações atuais, com o custo exato de cada posição |
 | `GET` | `/api/v1/carteira/totais` | Custo das posições, total aportado e total recebido em vendas |
 | `GET` | `/api/v1/transacoes` | Página do histórico, com filtros por ticker, tipo e período |
-| `POST` | `/api/v1/transacoes` | Registra uma compra ou venda |
+| `POST` | `/api/v1/transacoes` | Registra uma compra ou venda, com taxa (em USDT) e corretora opcionais. A origem (`MANUAL`) é definida pelo servidor |
 | `GET` | `/api/v1/transacoes/{id}` | Busca uma transação |
 | `PUT` | `/api/v1/transacoes/{id}` | Altera uma transação |
 | `DELETE` | `/api/v1/transacoes/{id}` | Exclui uma transação |

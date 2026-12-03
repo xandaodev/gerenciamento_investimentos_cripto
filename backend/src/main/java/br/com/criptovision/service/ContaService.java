@@ -65,7 +65,10 @@ public class ContaService {
                 transacao.getQuantidade(),
                 transacao.getPrecoUnitario(),
                 // as datas são gravadas em UTC: no arquivo, com o fuso explícito
-                emUtc(transacao.getData())
+                emUtc(transacao.getData()),
+                transacao.getTaxa(),
+                transacao.getCorretora(),
+                transacao.getOrigem()
             ))
             .toList();
 
