@@ -1,0 +1,13 @@
+.atribuicao {
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+.atribuicao a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.atribuicao a:hover {
+  color: var(--text);
+}

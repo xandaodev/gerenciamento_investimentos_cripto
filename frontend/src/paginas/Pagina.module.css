@@ -1,0 +1,45 @@
+.titulo {
+  font-size: 26px;
+  font-weight: 600;
+}
+
+/* telas fora do layout privado (entrar, erro, página não encontrada) */
+.avulsa {
+  display: grid;
+  place-content: center;
+  gap: var(--espaco-5);
+  min-height: 100vh;
+  padding: var(--espaco-6);
+  text-align: center;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--surface);
+  list-style: none;
+}
+
+.lista li + li {
+  border-top: 1px solid var(--border);
+}
+
+.itemDaLista {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--espaco-4);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.itemDaLista:hover {
+  background: var(--surface-raised);
+}

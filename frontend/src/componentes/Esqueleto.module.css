@@ -1,0 +1,14 @@
+/* bloco de carregamento: surface sobre o fundo, com uma pulsação discreta
+   (sem brilho correndo, que o design proíbe), parada com reduced-motion */
+.esqueleto {
+  display: block;
+  border-radius: var(--raio);
+  background: var(--surface);
+  animation: pulsar 1.6s ease-in-out infinite;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.55;
+  }
+}

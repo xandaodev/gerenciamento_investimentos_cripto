@@ -1,0 +1,35 @@
+.cotacao {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.valor {
+  color: var(--text);
+}
+
+.alta {
+  color: var(--up);
+}
+
+.baixa {
+  color: var(--down);
+}
+
+/* desktop e tablet: "US$ 1 = R$ 5,40 +0,32% · PTAX de 02/12" */
+.curta {
+  display: none;
+}
+
+/* celular: "USD R$ 5,40 · 02/12" */
+@media (max-width: 640px) {
+  .longa {
+    display: none;
+  }
+
+  .curta {
+    display: inline;
+  }
+}
