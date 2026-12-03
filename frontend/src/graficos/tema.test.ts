@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cores } from '../estilos/tokens'
-import { opcoesDoGrafico } from './tema'
+import { comOpacidade, opcoesDoGrafico } from './tema'
 
 describe('opcoesDoGrafico', () => {
   it('desliga o logo da TradingView, que injetaria um <style> bloqueado pela CSP', () => {
@@ -18,5 +18,15 @@ describe('opcoesDoGrafico', () => {
     const opcoes = opcoesDoGrafico()
     expect(opcoes.layout?.textColor).toBe(cores.textMuted)
     expect(opcoes.grid?.horzLines?.color).toBe(cores.chartGrid)
+  })
+})
+
+describe('comOpacidade', () => {
+  it('converte a cor do token para rgba, sem gradiente', () => {
+    expect(comOpacidade(cores.accent, 0.08)).toBe('rgba(143, 211, 232, 0.08)')
+  })
+
+  it('recusa o que não é #rrggbb', () => {
+    expect(() => comOpacidade('accent', 0.5)).toThrow('Cor inválida')
   })
 })

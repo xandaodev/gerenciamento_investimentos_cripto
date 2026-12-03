@@ -1,0 +1,64 @@
+.dados {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rotulo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.rotulo:hover {
+  color: var(--text);
+}
+
+/* a série inteira pode ser longa: rola dentro do card */
+.rolagem {
+  max-height: 280px;
+  margin-top: var(--espaco-2);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tabela th,
+.tabela td {
+  padding: 6px var(--espaco-3);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabela thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tabela tbody th {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.tabela tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.tabela td {
+  color: var(--text);
+}
+
+.tabela .numerica {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

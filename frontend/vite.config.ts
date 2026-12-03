@@ -24,6 +24,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/testes/configuracao.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // fuso fixo: os horários na tela dependem do fuso de quem usa o app, e o
+    // resultado dos testes não pode depender do da máquina (o CI roda em UTC)
+    env: { TZ: 'America/Sao_Paulo' },
     restoreMocks: true,
     unstubGlobals: true,
     // o Vitest troca todo CSS por vazio; tokens.test.ts lê o tokens.css de verdade
