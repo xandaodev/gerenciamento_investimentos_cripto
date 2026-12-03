@@ -174,9 +174,9 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
   - [x] **2.4c — Velas e cotação avulsa** (`feat/velas`): `GET /api/v1/ativos/{ticker}/velas` (klines da Binance, com coalescência, o mesmo circuit breaker e cache por ticker e intervalo) e `GET /api/v1/cotacoes/{ticker}`
   - [x] **2.4d — Preços diários** (`feat/precos-diarios`): tabela `precos_diarios` (V10), carga das velas diárias da Binance desde a primeira transação de cada ticker, em blocos de 1.000 dias, idempotente, na subida e às 00h10 UTC
   - [x] **2.4e — Snapshots de patrimônio e série do gráfico** (`feat/snapshots`): tabela `snapshots_patrimonio` (V11), um cache invalidado a partir do dia afetado por cada transação criada, editada ou excluída e calculado na leitura, com o usuário bloqueado; `GET /api/v1/carteira/evolucao` (24H e 7D pelas velas de 1h, 30D, 1A e Tudo pelos snapshots, em USD ou BRL pela PTAX de cada data)
-- [ ] **2.5 — Base do frontend** (`feat/front-base`): stack, tokens, layout e CI
-- [ ] **2.6 — Login e cadastro** (`feat/front-login`)
-- [ ] **2.7 — Visão geral** (`feat/front-visao-geral`)
+- [x] **2.5 — Base do frontend** (`feat/front-base`): stack, tokens, layout e CI
+- [x] **2.6 — Login e cadastro** (`feat/front-login`): sessão no navegador com o token só em memória, renovação única entre abas e Playwright no CI
+- [x] **2.7 — Visão geral** (`feat/front-visao-geral`): patrimônio, variação de 24h, total investido e PNL, gráfico de evolução (24H a Tudo, em BRL ou USD) com os dados em tabela, velas diárias das duas maiores posições, tabela de ativos com "sem cotação" no lugar de zero e resumo atualizado a cada minuto
 - [ ] **2.8 — Ativos** (`feat/front-ativos`)
 - [ ] **2.9a — Nova transação** (`feat/front-nova-transacao`)
 - [ ] **2.9b — Transações** (`feat/front-transacoes`): lista geral com filtros, edição e exclusão

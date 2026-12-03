@@ -106,6 +106,7 @@ Arquivos em `telas/`. Desktop são páginas fluidas (projetadas em 1440px); celu
 - Tabela de ativos: quantidade, preço médio, preço atual, 24h, valor, PNL (valor e %), barra de alocação.
 - Coluna lateral: atalho para Simulações, alertas ativos, card "Alocação vs alvo" (barra empilhada + ativos fora do alvo), meta com barra de progresso, resumo do IR do mês.
 - Celular: mesma hierarquia em pilha; métricas em grade 2×2; mini velas lado a lado; lista de ativos em linhas.
+- Como ficou na etapa 2.7: quatro métricas (o PNL realizado entrou para fechar o 2×2 do celular e explicar o PNL total); a alocação virou uma coluna da tabela, com o percentual e a barra; os ativos não têm nome além do ticker; a coluna lateral tem só o atalho para Simulações. A comparação e o TWR esperam a 3.1, e a configuração das mini velas, a 3.2 (até lá, as duas maiores posições em `1d`). Alertas, alocação vs alvo, meta e IR ficam ocultos até existirem (decisão I).
 
 ### Simulações — `Simulador.dc.html`
 Três modos em abas grandes, cálculo instantâneo enquanto digita:

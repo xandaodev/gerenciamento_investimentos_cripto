@@ -1129,6 +1129,21 @@ Em BRL, cada ponto é convertido pela **PTAX de venda da data dele em Brasília*
 
 Os snapshots são derivados das transações: saem com a conta, mas não entram na exportação, que já traz as transações de onde eles vêm.
 
+## 22.4 Visão geral (tela do frontend, etapa 2.7)
+
+A tela não faz nenhum cálculo financeiro novo: mostra os valores do resumo do `/api/v1` (seções 20 a 22), da evolução (22.3) e das velas (22.1), somando, ordenando e dividindo só para exibir, com `decimal.js`.
+
+* **Patrimônio:** o `valorTotal` do resumo, só das posições com cotação. Abaixo, a variação de 24 horas em valor e em percentual (seção 22).
+* **Total investido:** o custo das posições abertas, pelo preço pago, com as taxas: a soma do `custoTotal` de cada posição do resumo, igual ao `custoDasPosicoes` do `/carteira/total` (seção 19). Inclui as posições sem cotação, porque o custo não depende dela. Não é o total aportado: uma venda reduz o custo da posição.
+* **PNL não realizado, PNL realizado e PNL total (histórico):** os do resumo (seção 21). As quatro métricas ficam em 2×2 no celular.
+* **Moeda:** em BRL, os valores atuais são convertidos pela PTAX de venda do boletim mais recente (seção 26). Sem PTAX, aparece um traço com a explicação, nunca um valor convertido por uma taxa zero ou inventada. O gráfico de evolução é pedido na moeda escolhida, e o backend converte cada ponto pela PTAX da data dele.
+* **Ativo sem cotação:** aparece na tabela com a quantidade e o preço médio, e com "sem cotação" (ou um traço) no preço atual, na variação, no valor, no PNL e na alocação. Nunca como zero. Quando o resumo vem com `cotacoesParciais`, um aviso diz quais ativos estão sem cotação (e ficam fora do patrimônio e do PNL não realizado) e quais usam a última cotação guardada, com o horário dela. Na tabela, a cotação guardada é marcada como "cotação anterior".
+* **Tabela de ativos:** as posições abertas, do maior valor atual para o menor, e as sem cotação no fim, por ticker. A alocação é o valor atual do ativo ÷ o patrimônio × 100, só com cotação e com o patrimônio acima de zero. No celular, a tabela vira uma lista com o ticker, a variação, o preço médio, o valor e o PNL.
+* **Mini gráficos de velas:** os das duas maiores posições pelo valor atual, entre as que têm cotação e par na Binance (o USDT não tem). São as 40 últimas velas diárias, no dia UTC da Binance, com os preços do par em dólar; o card mostra o preço atual na moeda escolhida e a variação de 24 horas. Até a 3.2, o par e o intervalo não são configuráveis. Sem posição elegível, os mini gráficos não aparecem.
+* **Gráfico de evolução:** começa no período de 30 dias, com 24H, 7D, 30D, 1A e Tudo. Os horários ficam no fuso de quem usa o app (um ponto diário, medido no fim do dia UTC, aparece em Brasília às 21h do mesmo dia). Pontos estimados (decisão AF) têm um aviso, e os dados do gráfico, inclusive o custo de cada ponto, também ficam numa tabela. A comparação com CDI, Ibovespa e BTC e o retorno do período (TWR) ficam ocultos até a 3.1.
+* **Atualização:** o resumo é refeito a cada 60 segundos com a aba visível, o mesmo tempo do cache de cotações; com a aba escondida, ele para. Se uma atualização falhar, os valores anteriores continuam na tela com um aviso do horário deles. O rodapé mostra o horário das cotações usadas.
+* **Carteira vazia:** sem nenhuma transação, a tela convida a registrar a primeira, sem pedir a evolução nem as velas. Com todos os ativos vendidos, ela mostra o PNL histórico e a evolução, e a tabela diz que não há posição aberta.
+
 ---
 
 ## 23. Simulação de DCA
@@ -1319,7 +1334,7 @@ Alguns nomes de DTOs e textos utilizam `USD`, tratando USDT como aproximação d
 
 Não existe uma definição centralizada de moeda de referência.
 
-A conversão dos valores para BRL ainda não existe no backend: o frontend da etapa 2 converte os valores atuais com a PTAX abaixo, e a série em BRL do gráfico de patrimônio vem na etapa 2.4e.
+Os valores atuais (resumo, preços, PNL) chegam em USDT e o frontend os converte para BRL com a PTAX de venda mais recente, abaixo (seção 22.4). A série do gráfico de patrimônio em BRL é convertida no backend, com a PTAX de cada data (seção 22.3).
 
 ### Câmbio USD/BRL (PTAX)
 
