@@ -192,7 +192,9 @@ Com Node 24 (`frontend/.nvmrc`) e a API rodando em `localhost:8080`:
 cd frontend
 npm ci
 npm run dev        # http://localhost:5173, com /api repassado para a API
+npm run lint       # ESLint (typescript-eslint, react-hooks e jsx-a11y)
 npm run typecheck  # checagem de tipos
+npm test           # testes (Vitest e Testing Library); npm run test:watch para rodar a cada mudança
 npm run build      # build de produção em frontend/dist
 npm run gerar:api  # gera o cliente do /api/v1 a partir de contratos/openapi-v1.json
 ```
