@@ -5,6 +5,7 @@ import br.com.criptovision.exception.DataTransacaoInvalidaException;
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.patrimonio.repository.SnapshotPatrimonioRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,9 @@ class CarteiraServiceDataTest {
     private CotacaoService cotacaoService;
 
     @Mock
+    private SnapshotPatrimonioRepository snapshotRepo;
+
+    @Mock
     private PlatformTransactionManager transactionManager;
 
     private final Usuario usuario = new Usuario("alexandre", "hash");
@@ -51,7 +55,7 @@ class CarteiraServiceDataTest {
     @BeforeEach
     void prepararServico() {
         service = new CarteiraService(
-            transacaoRepo, usuarioRepo, cotacaoService, transactionManager,
+            transacaoRepo, usuarioRepo, cotacaoService, snapshotRepo, transactionManager,
             Clock.fixed(AGORA, ZoneOffset.UTC)
         );
 

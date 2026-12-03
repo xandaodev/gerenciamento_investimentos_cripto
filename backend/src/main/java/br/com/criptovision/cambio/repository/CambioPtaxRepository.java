@@ -23,6 +23,9 @@ public interface CambioPtaxRepository extends JpaRepository<CambioPtax, LocalDat
     /** O último boletim antes da data: a base da variação. */
     Optional<CambioPtax> findFirstByDataLessThanOrderByDataDesc(LocalDate data);
 
+    /** Os boletins de {@code de} a {@code ate}, inclusive, em ordem de data. */
+    List<CambioPtax> findByDataBetweenOrderByData(LocalDate de, LocalDate ate);
+
     @Query("SELECT c.data FROM CambioPtax c WHERE c.data IN :datas")
     List<LocalDate> datasJaGravadas(@Param("datas") Collection<LocalDate> datas);
 }

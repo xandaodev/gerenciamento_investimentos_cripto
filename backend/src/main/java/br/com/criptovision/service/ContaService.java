@@ -8,6 +8,7 @@ import br.com.criptovision.dto.ExportacaoDadosDTO.TransacaoExportada;
 import br.com.criptovision.exception.ContaInexistenteException;
 import br.com.criptovision.exception.SenhaDeConfirmacaoIncorretaException;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.patrimonio.repository.SnapshotPatrimonioRepository;
 import br.com.criptovision.repository.SessaoRefreshRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
@@ -36,6 +37,7 @@ public class ContaService {
     private final UsuarioRepository usuarioRepository;
     private final TransacaoRepository transacaoRepository;
     private final SessaoRefreshRepository sessaoRefreshRepository;
+    private final SnapshotPatrimonioRepository snapshotPatrimonioRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
 
@@ -43,12 +45,14 @@ public class ContaService {
         UsuarioRepository usuarioRepository,
         TransacaoRepository transacaoRepository,
         SessaoRefreshRepository sessaoRefreshRepository,
+        SnapshotPatrimonioRepository snapshotPatrimonioRepository,
         PasswordEncoder passwordEncoder,
         Clock clock
     ) {
         this.usuarioRepository = usuarioRepository;
         this.transacaoRepository = transacaoRepository;
         this.sessaoRefreshRepository = sessaoRefreshRepository;
+        this.snapshotPatrimonioRepository = snapshotPatrimonioRepository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
     }
@@ -115,10 +119,12 @@ public class ContaService {
             throw new SenhaDeConfirmacaoIncorretaException();
         }
 
-        // as transações e as sessões saem antes do usuário. As FKs também têm ON
-        // DELETE CASCADE (migrations V5 e V7), mas a exclusão não depende disso
+        // as transações, as sessões e os snapshots do patrimônio saem antes do usuário.
+        // As FKs também têm ON DELETE CASCADE (migrations V5, V7 e V11), mas a exclusão
+        // não depende disso
         int transacoes = transacaoRepository.excluirTodasDoUsuario(atual);
         sessaoRefreshRepository.excluirTodasDoUsuario(atual);
+        snapshotPatrimonioRepository.excluirTodosDoUsuario(atual.getId());
         usuarioRepository.delete(atual);
 
         // só o ID: o login é um dado pessoal, e a conta não existe mais

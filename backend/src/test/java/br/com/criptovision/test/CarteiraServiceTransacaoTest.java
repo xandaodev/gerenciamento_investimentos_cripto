@@ -6,6 +6,7 @@ import br.com.criptovision.exception.TransacaoNaoEncontradaException;
 import br.com.criptovision.model.TipoTransacao;
 import br.com.criptovision.model.Transacao;
 import br.com.criptovision.model.Usuario;
+import br.com.criptovision.patrimonio.repository.SnapshotPatrimonioRepository;
 import br.com.criptovision.repository.TransacaoRepository;
 import br.com.criptovision.repository.UsuarioRepository;
 import br.com.criptovision.service.CarteiraService;
@@ -45,6 +46,9 @@ public class CarteiraServiceTransacaoTest {
 
     @Mock
     private CotacaoService cotacaoService;
+
+    @Mock
+    private SnapshotPatrimonioRepository snapshotRepo;
 
     @Mock
     private PlatformTransactionManager transactionManager;
@@ -478,6 +482,89 @@ public class CarteiraServiceTransacaoTest {
         verify(usuarioRepo).bloquearPorId(usuario.getId());
         verify(transacaoRepo, never())
             .save(any(Transacao.class));
+    }
+
+    // ---------------------------------------------------------------- snapshots (2.4e)
+
+    @Test
+    public void deveInvalidarSnapshotsDesdeODiaDaNovaTransacaoRetroativa() {
+        Transacao compra = new Transacao("BTC", BigDecimal.ONE, BigDecimal.valueOf(50000), TipoTransacao.COMPRA);
+        compra.setData(LocalDateTime.of(2026, 3, 10, 23, 59));
+
+        when(transacaoRepo.findAllByUsuarioOrderByDataAscIdAsc(usuario)).thenReturn(List.of());
+
+        service.registrarNovaTransacao(compra, usuario);
+
+        InOrder ordem = inOrder(usuarioRepo, snapshotRepo);
+        ordem.verify(usuarioRepo).bloquearPorId(usuario.getId());
+        ordem.verify(snapshotRepo).excluirAPartirDe(usuario.getId(), java.time.LocalDate.of(2026, 3, 10));
+    }
+
+    @Test
+    public void deveInvalidarSnapshotsDesdeODiaMaisAntigoQuandoATransacaoMudaDeData() {
+        Transacao compra = criarTransacao(
+            1L, LocalDateTime.of(2026, 1, 1, 10, 0), "BTC",
+            BigDecimal.ONE, BigDecimal.valueOf(50000), TipoTransacao.COMPRA
+        );
+        Transacao venda = criarTransacao(
+            2L, LocalDateTime.of(2026, 2, 20, 10, 0), "BTC",
+            BigDecimal.valueOf(0.5), BigDecimal.valueOf(60000), TipoTransacao.VENDA
+        );
+
+        when(transacaoRepo.existsByIdAndUsuario(2L, usuario)).thenReturn(true);
+        when(transacaoRepo.findByIdAndUsuario(2L, usuario)).thenReturn(Optional.of(venda));
+        when(transacaoRepo.findAllByUsuarioOrderByDataAscIdAsc(usuario)).thenReturn(List.of(compra, venda));
+        when(transacaoRepo.save(same(venda))).thenReturn(venda);
+
+        // a venda vai para mais cedo: o dia novo é o mais antigo
+        Transacao maisCedo = new Transacao("BTC", BigDecimal.valueOf(0.5), BigDecimal.valueOf(60000), TipoTransacao.VENDA);
+        maisCedo.setData(LocalDateTime.of(2026, 1, 15, 8, 0));
+        service.substituirTransacao(2L, maisCedo, usuario);
+        verify(snapshotRepo).excluirAPartirDe(usuario.getId(), java.time.LocalDate.of(2026, 1, 15));
+
+        // e de volta para mais tarde: o dia antigo (15/01) é o mais antigo
+        Transacao maisTarde = new Transacao("BTC", BigDecimal.valueOf(0.5), BigDecimal.valueOf(60000), TipoTransacao.VENDA);
+        maisTarde.setData(LocalDateTime.of(2026, 3, 1, 8, 0));
+        service.substituirTransacao(2L, maisTarde, usuario);
+        verify(snapshotRepo, times(2)).excluirAPartirDe(usuario.getId(), java.time.LocalDate.of(2026, 1, 15));
+    }
+
+    @Test
+    public void deveInvalidarSnapshotsDesdeODiaDaTransacaoExcluida() {
+        Transacao compra = criarTransacao(
+            1L, LocalDateTime.of(2026, 1, 1, 10, 0), "BTC",
+            BigDecimal.ONE, BigDecimal.valueOf(50000), TipoTransacao.COMPRA
+        );
+        Transacao venda = criarTransacao(
+            2L, LocalDateTime.of(2026, 1, 5, 0, 0), "BTC",
+            BigDecimal.valueOf(0.25), BigDecimal.valueOf(60000), TipoTransacao.VENDA
+        );
+
+        when(transacaoRepo.findByIdAndUsuario(2L, usuario)).thenReturn(Optional.of(venda));
+        when(transacaoRepo.findAllByUsuarioOrderByDataAscIdAsc(usuario)).thenReturn(List.of(compra, venda));
+
+        service.excluirTransacao(2L, usuario);
+
+        verify(snapshotRepo).excluirAPartirDe(usuario.getId(), java.time.LocalDate.of(2026, 1, 5));
+    }
+
+    @Test
+    public void naoDeveInvalidarSnapshotsQuandoAMudancaForRecusada() {
+        Transacao compra = criarTransacao(
+            1L, LocalDateTime.of(2026, 1, 1, 10, 0), "BTC",
+            BigDecimal.ONE, BigDecimal.valueOf(50000), TipoTransacao.COMPRA
+        );
+        Transacao venda = criarTransacao(
+            2L, LocalDateTime.of(2026, 1, 1, 11, 0), "BTC",
+            BigDecimal.ONE, BigDecimal.valueOf(60000), TipoTransacao.VENDA
+        );
+
+        when(transacaoRepo.findByIdAndUsuario(1L, usuario)).thenReturn(Optional.of(compra));
+        when(transacaoRepo.findAllByUsuarioOrderByDataAscIdAsc(usuario)).thenReturn(List.of(compra, venda));
+
+        assertThrows(AlteracaoHistoricoInvalidaException.class, () -> service.excluirTransacao(1L, usuario));
+
+        verifyNoInteractions(snapshotRepo);
     }
 
     private Transacao criarTransacao(

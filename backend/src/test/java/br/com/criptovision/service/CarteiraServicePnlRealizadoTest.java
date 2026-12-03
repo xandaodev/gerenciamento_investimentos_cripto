@@ -23,7 +23,7 @@ class CarteiraServicePnlRealizadoTest {
     private static final Instant COTADA_EM = Instant.parse("2026-12-03T12:00:00Z");
 
     private final CarteiraService service =
-        new CarteiraService(null, null, null, null, null);
+        new CarteiraService(null, null, null, null, null, null);
 
     @Test
     void lucroDeVendasParciaisDeveSeAcumular() {

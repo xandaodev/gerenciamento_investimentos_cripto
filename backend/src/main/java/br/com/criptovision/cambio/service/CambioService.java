@@ -18,8 +18,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Câmbio USD/BRL pela PTAX de fechamento do Banco Central.
@@ -147,6 +149,21 @@ public class CambioService {
      */
     public Optional<CambioPtax> ptaxEm(LocalDate data) {
         return repository.findFirstByDataLessThanEqualOrderByDataDesc(data);
+    }
+
+    /**
+     * As taxas de venda válidas de {@code de} a {@code ate}: as dos boletins do período e
+     * a do último boletim antes dele. O {@code floorEntry} de qualquer data do período dá
+     * a PTAX dela, com a mesma regra do {@link #ptaxEm}, numa consulta só, em vez de uma
+     * por data. Vazio se nenhum boletim até {@code ate} foi gravado.
+     */
+    public NavigableMap<LocalDate, BigDecimal> vendasValidasEntre(LocalDate de, LocalDate ate) {
+        NavigableMap<LocalDate, BigDecimal> vendas = new TreeMap<>();
+        repository.findFirstByDataLessThanEqualOrderByDataDesc(de)
+            .ifPresent(anterior -> vendas.put(anterior.getData(), anterior.getVenda()));
+        repository.findByDataBetweenOrderByData(de, ate)
+            .forEach(boletim -> vendas.put(boletim.getData(), boletim.getVenda()));
+        return vendas;
     }
 
     /** O dia de hoje no calendário dos boletins (Brasília). */
