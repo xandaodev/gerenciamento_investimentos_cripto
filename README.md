@@ -235,6 +235,8 @@ No `DOMINIO_APP`, o Caddy manda `/api` direto para a API, sem passar pelo contai
     Com `451`, a API funciona, mas sem cotações novas: o log mostra um ERROR explicando o bloqueio.
 * Um domínio. A API e o frontend ficam em subdomínios, como `api.seudominio.com.br` e `app.seudominio.com.br`.
 
+> **⚠️ Não hospede serviços de terceiros no domínio do app.** Nem em outros subdomínios (`blog.`, `loja.`, `docs.`, um `CNAME` para uma plataforma externa) nem no domínio principal (`seudominio.com.br`, por exemplo uma página feita num construtor de sites). Qualquer site no mesmo domínio consegue gravar um cookie com o nome do cookie da sessão (`__Secure-cv_refresh`), e o navegador o envia ao app. O cookie só vale nas rotas da sessão, então não pode usar o prefixo `__Host-`, que impediria isso. O site intruso não leria a sessão de ninguém, mas poderia trocar a sessão de um usuário pela de outra conta, e o usuário passaria a registrar as transações na conta do intruso. Para blog, loja ou documentação, use outro domínio. Pelo mesmo motivo, apague os registros DNS de subdomínios que deixar de usar, para que ninguém os assuma apontando para um serviço que eles controlam.
+
 ### Passo a passo
 
 1.  **Aponte os domínios para a VPS.** No painel de DNS do seu domínio, crie registros `A` para `api.seudominio.com.br` e `app.seudominio.com.br` com o IP público da VPS (e `AAAA`, se ela tiver IPv6). Confira com os comandos abaixo, que devem mostrar o IP da VPS. A propagação pode levar alguns minutos.
