@@ -33,7 +33,7 @@ const semSessao = () =>
 
 const tokenRecusado = () => respostaJson({ status: 401, detail: 'Token inválido.' }, 401)
 
-type Responder = () => Response | Promise<Response>
+type Responder = (opcoes?: RequestInit) => Response | Promise<Response>
 
 interface Chamada {
   readonly caminho: string
@@ -41,6 +41,7 @@ interface Chamada {
   readonly cabecalhos: Headers
   readonly corpo: unknown
   readonly credenciais: RequestCredentials | undefined
+  readonly sinal: AbortSignal | null | undefined
 }
 
 // Um servidor falso: cada caminho responde na ordem da fila; uma chamada sem
@@ -59,10 +60,11 @@ function servidorFalso() {
         cabecalhos: new Headers(opcoes?.headers),
         corpo: opcoes?.body,
         credenciais: opcoes?.credentials,
+        sinal: opcoes?.signal,
       })
       const proxima = filas.get(caminho)?.shift()
       if (!proxima) throw new Error(`Chamada inesperada à API: ${caminho}`)
-      return proxima()
+      return proxima(opcoes)
     }),
   )
   return {
@@ -157,6 +159,28 @@ describe('sessão ao abrir o app', () => {
     expect(situacao(gerenciador)).toEqual({ situacao: 'autenticada', login: 'ana.souza' })
   })
 
+  it('uma renovação sem resposta é cortada pelo prazo e solta a trava entre abas', async () => {
+    const servidor = servidorFalso()
+    // o servidor não responde: a chamada só termina quando o prazo a cancela
+    const semResposta: Responder = (opcoes) =>
+      new Promise((_, rejeitar) => {
+        const sinal = opcoes?.signal
+        sinal?.addEventListener('abort', () => {
+          rejeitar(sinal.reason as DOMException)
+        })
+      })
+    servidor.responder(RENOVACAO, semResposta, () => sessaoAberta('t1'))
+    const { gerenciador } = criar({ trava: travaDaAba(), prazoDasChamadasMs: 20 })
+
+    await gerenciador.iniciar()
+
+    const indisponivel = situacao(gerenciador)
+    expect(indisponivel.situacao === 'indisponivel' && indisponivel.erro).toMatchObject({ name: 'TimeoutError' })
+    // a trava foi solta: a próxima tentativa renova
+    await gerenciador.tentarDeNovo()
+    expect(situacao(gerenciador)).toEqual({ situacao: 'autenticada', login: 'ana.souza' })
+  })
+
   it('iniciar de novo não repete a renovação (o StrictMode monta duas vezes)', async () => {
     const servidor = servidorFalso()
     servidor.responder(RENOVACAO, () => sessaoAberta('t1'))
@@ -208,6 +232,8 @@ describe('entrar e sair', () => {
     expect(login?.metodo).toBe('POST')
     expect(JSON.parse(String(login?.corpo))).toEqual({ login: 'ana.souza', senha: 'senha-forte-1' })
     expect(login?.cabecalhos.get('Content-Type')).toBe('application/json')
+    // com prazo: uma API travada não segura a trava entre abas
+    expect(login?.sinal).toBeInstanceOf(AbortSignal)
     expect(aoTrocarDeConta).toHaveBeenCalledOnce()
     expect(enviar).toHaveBeenCalledWith({ tipo: 'entrou' })
   })
@@ -239,6 +265,7 @@ describe('entrar e sair', () => {
     const [encerramento] = servidor.chamadasPara(ENCERRAMENTO)
     expect(encerramento?.metodo).toBe('POST')
     expect(encerramento?.cabecalhos.get('X-CriptoVision-Sessao')).toBe('1')
+    expect(encerramento?.sinal).toBeInstanceOf(AbortSignal)
     expect(aoTrocarDeConta).toHaveBeenCalledOnce()
     expect(enviar).toHaveBeenCalledWith({ tipo: 'saiu' })
 

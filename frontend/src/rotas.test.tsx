@@ -121,6 +121,10 @@ describe('caminhoDeVolta', () => {
   it('nunca leva para fora do app', () => {
     expect(caminhoDeVolta({ de: { pathname: '//outro-site.com/x' } })).toBe('/')
     expect(caminhoDeVolta({ de: { pathname: 'https://outro-site.com' } })).toBe('/')
+    // o navegador lê a barra invertida e a tabulação como parte de "//outro-site"
+    expect(caminhoDeVolta({ de: { pathname: '/\\outro-site.com/x' } })).toBe('/')
+    expect(caminhoDeVolta({ de: { pathname: '/\t/outro-site.com/x' } })).toBe('/')
+    expect(caminhoDeVolta({ de: { pathname: '/', search: '', hash: '' } })).toBe('/')
     expect(caminhoDeVolta({ de: { pathname: 42 } })).toBe('/')
     expect(caminhoDeVolta(null)).toBe('/')
     expect(caminhoDeVolta(undefined)).toBe('/')

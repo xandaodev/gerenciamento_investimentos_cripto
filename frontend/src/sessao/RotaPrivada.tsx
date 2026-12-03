@@ -10,13 +10,23 @@ interface EstadoDeVolta {
 }
 
 // Para onde voltar depois de entrar: o caminho que levou ao /entrar, só se for
-// do próprio app (começa com uma barra só, nunca "//outro-site")
+// do próprio app. Quem decide é o leitor de URL do navegador, e não uma lista de
+// padrões: ele lê "//site", "/\site" e "/<tab>/site" como outro site, e uma
+// lista sempre esquece um caso
 export function caminhoDeVolta(estado: unknown): string {
   const de = (estado as EstadoDeVolta | null)?.de
-  if (typeof de?.pathname !== 'string' || !de.pathname.startsWith('/') || de.pathname.startsWith('//')) return '/'
+  if (typeof de?.pathname !== 'string' || !de.pathname.startsWith('/')) return '/'
   const busca = typeof de.search === 'string' ? de.search : ''
   const ancora = typeof de.hash === 'string' ? de.hash : ''
-  return `${de.pathname}${busca}${ancora}`
+  const origem = window.location.origin
+  let destino: URL
+  try {
+    destino = new URL(`${de.pathname}${busca}${ancora}`, origem)
+  } catch {
+    return '/'
+  }
+  if (destino.origin !== origem) return '/'
+  return `${destino.pathname}${destino.search}${destino.hash}`
 }
 
 // Enquanto a sessão é verificada ao abrir o app, um esqueleto

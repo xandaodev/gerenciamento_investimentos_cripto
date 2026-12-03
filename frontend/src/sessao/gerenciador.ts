@@ -60,6 +60,8 @@ export interface DependenciasDaSessao {
   readonly canal?: CanalEntreAbas | null
   // relógio em milissegundos (Date.now), trocado nos testes
   readonly agora?: () => number
+  // prazo das chamadas da sessão, encurtado nos testes
+  readonly prazoDasChamadasMs?: number
   // a sessão acabou ou mudou de conta: o cache das consultas é limpo, para nada
   // de uma conta aparecer para outra
   readonly aoTrocarDeConta?: () => void
@@ -70,6 +72,10 @@ const NOME_DO_CANAL = 'criptovision.sessao'
 
 // Renova o token de acesso esta folga antes de ele vencer
 export const FOLGA_DA_RENOVACAO_MS = 30_000
+
+// Prazo das chamadas da sessão. Elas seguram a trava entre abas: sem prazo, uma
+// API travada deixaria todas as abas esperando
+export const PRAZO_DAS_CHAMADAS_DA_SESSAO_MS = 20_000
 
 // Sem a Web Locks API (navegador antigo, contexto sem HTTPS), a trava vale só
 // dentro da aba: uma tarefa começa depois que a anterior termina
@@ -142,6 +148,8 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
   const trava = dependencias.trava ?? travaDoNavegador()
   const canal = dependencias.canal === undefined ? canalDoNavegador() : dependencias.canal
   const agora = dependencias.agora ?? Date.now
+  const prazoDasChamadas = dependencias.prazoDasChamadasMs ?? PRAZO_DAS_CHAMADAS_DA_SESSAO_MS
+  const comPrazo = (opcoes: RequestInit): RequestInit => ({ ...opcoes, signal: AbortSignal.timeout(prazoDasChamadas) })
   const aoTrocarDeConta = dependencias.aoTrocarDeConta ?? (() => undefined)
 
   let sessaoAtual: Sessao = { situacao: 'verificando' }
@@ -182,7 +190,7 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
     if (geracao !== geracaoDoPedido) return acesso?.token ?? null
     let resposta: RespostaDaApi<SessaoAberta>
     try {
-      resposta = await enviarParaApi<SessaoAberta>(getRenovarSessaoUrl(), { method: 'POST' })
+      resposta = await enviarParaApi<SessaoAberta>(getRenovarSessaoUrl(), comPrazo({ method: 'POST' }))
     } catch (erro) {
       if (!(erro instanceof ErroDaApi) || erro.status !== 401) throw erro
       // sem cookie, cookie vencido, revogado ou reusado: a sessão acabou
@@ -224,11 +232,14 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
 
   async function entrar({ login, senha }: Credenciais): Promise<void> {
     await trava.executar(async () => {
-      const resposta = await enviarParaApi<SessaoAberta>(getAbrirSessaoUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ login, senha }),
-      })
+      const resposta = await enviarParaApi<SessaoAberta>(
+        getAbrirSessaoUrl(),
+        comPrazo({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login, senha }),
+        }),
+      )
       const sessao = validar(resposta.corpo)
       // nada do cache de antes (de outra conta, talvez) aparece para esta
       aoTrocarDeConta()
@@ -238,7 +249,7 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
   }
 
   async function sair(): Promise<void> {
-    await trava.executar(() => enviarParaApi<undefined>(getEncerrarSessaoUrl(), { method: 'POST' }))
+    await trava.executar(() => enviarParaApi<undefined>(getEncerrarSessaoUrl(), comPrazo({ method: 'POST' })))
     perder('saiu')
     canal?.enviar({ tipo: 'saiu' })
   }
