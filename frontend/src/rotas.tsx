@@ -7,6 +7,7 @@ import { PaginaDeErro } from './paginas/PaginaDeErro'
 import { PaginaEmConstrucao } from './paginas/PaginaEmConstrucao'
 import { PaginaMais } from './paginas/PaginaMais'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
+import { PaginaVisaoGeral } from './paginas/visao-geral/PaginaVisaoGeral'
 import { RotaPrivada } from './sessao/RotaPrivada'
 
 // Todas as rotas do app (react-router em modo biblioteca, decisão AM). Ficam
@@ -23,7 +24,7 @@ export const rotas: RouteObject[] = [
           {
             element: <LayoutPrivado />,
             children: [
-              { index: true, element: <PaginaEmConstrucao titulo="Visão geral" etapa="2.7" /> },
+              { index: true, element: <PaginaVisaoGeral /> },
               { path: 'ativos', element: <PaginaEmConstrucao titulo="Ativos" etapa="2.8" /> },
               { path: 'transacoes', element: <PaginaEmConstrucao titulo="Transações" etapa="2.9b" /> },
               { path: 'transacoes/nova', element: <PaginaEmConstrucao titulo="Nova transação" etapa="2.9a" /> },

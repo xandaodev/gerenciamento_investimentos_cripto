@@ -1,3 +1,4 @@
+import { classes } from './classes'
 import estilos from './ControleSegmentado.module.css'
 
 interface Opcao<T extends string> {
@@ -11,13 +12,23 @@ interface Propriedades<T extends string> {
   readonly opcoes: readonly Opcao<T>[]
   readonly valor: T
   readonly aoMudar: (valor: T) => void
+  // segmentos (BRL/USD, Compra/Venda) ou chips (períodos e timeframes, com o
+  // ativo em accent)
+  readonly variante?: 'segmentos' | 'chips'
 }
 
 // Controle segmentado (DESIGN.md §4): botões com aria-pressed num grupo
-// rotulado. Serve ao BRL/USD, ao Compra/Venda e aos modos das telas.
-export function ControleSegmentado<T extends string>({ rotulo, opcoes, valor, aoMudar }: Propriedades<T>) {
+// rotulado. Serve ao BRL/USD, ao Compra/Venda, aos modos das telas e, como
+// chips, aos períodos dos gráficos.
+export function ControleSegmentado<T extends string>({
+  rotulo,
+  opcoes,
+  valor,
+  aoMudar,
+  variante = 'segmentos',
+}: Propriedades<T>) {
   return (
-    <div className={estilos.grupo} role="group" aria-label={rotulo}>
+    <div className={classes(estilos.grupo, variante === 'chips' && estilos.chips)} role="group" aria-label={rotulo}>
       {opcoes.map((opcao) => (
         <button
           key={opcao.valor}

@@ -8,7 +8,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 
 import { usarAutenticacao } from '../api/cliente-http'
-import type { CambioUsdBrl } from '../api/gerado/modelos'
+import type { CambioUsdBrl, ResumoDaCarteira } from '../api/gerado/modelos'
 import { ProvedorDaMoeda } from '../moeda/moeda'
 import { rotas } from '../rotas'
 import { criarGerenciadorDaSessao, travaDaAba } from '../sessao/gerenciador'
@@ -38,15 +38,33 @@ export const CAMBIO_PADRAO: CambioUsdBrl = {
   publicadaEm: '2026-12-02T16:04:00Z',
 }
 
+// Conta sem nenhuma transação: a Visão geral mostra a carteira vazia, sem
+// buscar a evolução nem as velas
+export const RESUMO_VAZIO: ResumoDaCarteira = {
+  ativos: [],
+  ativosSemCotacao: [],
+  cotacoesAtualizadasEm: null,
+  cotacoesParciais: false,
+  encerrados: [],
+  moeda: 'USDT',
+  pnlNaoRealizado: '0',
+  pnlRealizado: '0',
+  pnlTotal: '0',
+  valorTotal: '0',
+  variacao24hPercentual: '0',
+  variacao24hValor: '0',
+}
+
 // Quem responde a uma chamada recebe as opções do fetch (método, cabeçalhos, corpo)
 export type Resposta = Response | ((opcoes: RequestInit | undefined) => Response | Promise<Response>)
 
 // Troca o fetch por respostas fixas, por caminho ("/api/v1/cambio/usd-brl").
-// O câmbio responde com CAMBIO_PADRAO se o teste não disser outra coisa; um
-// caminho desconhecido falha o teste.
+// O câmbio responde com CAMBIO_PADRAO e o resumo com RESUMO_VAZIO se o teste
+// não disser outra coisa; um caminho desconhecido falha o teste.
 export function simularApi(respostas: Record<string, Resposta> = {}) {
   const todas: Record<string, Resposta> = {
     '/api/v1/cambio/usd-brl': () => respostaJson(CAMBIO_PADRAO),
+    '/api/v1/carteira/resumo': () => respostaJson(RESUMO_VAZIO),
     ...respostas,
   }
   const fetchFalso = vi.fn(async (entrada: RequestInfo | URL, opcoes?: RequestInit) => {

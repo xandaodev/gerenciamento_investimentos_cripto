@@ -1,0 +1,473 @@
+/* Visão geral (docs/design/telas/Main.dc.html e MobileHome.dc.html) */
+
+/* duas linhas: a principal (patrimônio, tabela) e a coluna lateral de 340px,
+   que desce para baixo da principal quando não cabe */
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-5);
+}
+
+.principal,
+.ativos {
+  flex: 999 1 640px;
+  min-width: 0;
+}
+
+.lateral {
+  display: flex;
+  flex: 1 1 340px;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+}
+
+.card,
+.ativos,
+.miniVelas {
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--surface);
+}
+
+.principal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  padding: var(--espaco-6);
+}
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+
+.apoio {
+  color: var(--text-muted);
+  font-family: var(--fonte-sans);
+  font-size: 13px;
+}
+
+.nota {
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+/* patrimônio e métricas */
+.patrimonio {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--espaco-4);
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rotuloDeSecao {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.valorPrincipal {
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.variacao {
+  font-family: var(--fonte-mono);
+  font-size: 15px;
+}
+
+.metricas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--espaco-6);
+  min-width: min(100%, 520px);
+  margin: 0;
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+}
+
+.metrica dd {
+  margin: 0;
+  font-size: 17px;
+}
+
+.rotuloDaMetrica {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* evolução do patrimônio: quando a coluna das velas é mais alta que o card,
+   o gráfico cresce e ocupa a sobra, em vez de deixar um vazio embaixo */
+.evolucao {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.cabecalhoDaEvolucao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.tituloDaEvolucao {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.graficoDaEvolucao {
+  flex: 1 1 180px;
+  min-height: 180px;
+}
+
+.semPontos {
+  padding: var(--espaco-6) 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.notas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+}
+
+/* mini velas */
+.miniVelas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--espaco-4);
+}
+
+.cabecalhoDasVelas {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--espaco-2);
+}
+
+.par {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.intervalo {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio-chip);
+  color: var(--text-muted);
+  font-family: var(--fonte-mono);
+  font-size: 12px;
+}
+
+.precoDoPar {
+  font-size: 20px;
+}
+
+.variacaoDoPar {
+  font-size: 13px;
+}
+
+.graficoDasVelas {
+  height: 112px;
+}
+
+.erroDasVelas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* tabela de ativos */
+.cabecalhoDoCard {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) var(--espaco-5);
+}
+
+.tituloDoCard {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.linkDoCard {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.linkDoCard:hover {
+  text-decoration: underline;
+}
+
+.semPosicoes {
+  padding: 0 var(--espaco-5) var(--espaco-5);
+  color: var(--text-muted);
+}
+
+.rolagemDaTabela {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tabela th,
+.tabela td {
+  padding: 14px var(--espaco-3);
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.tabela thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tabela th:first-child {
+  padding-left: var(--espaco-5);
+  text-align: left;
+}
+
+.tabela th:last-child,
+.tabela td:last-child {
+  padding-right: var(--espaco-5);
+}
+
+.tabela tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.tabela tbody th {
+  font-weight: 600;
+}
+
+.tabela td {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pnlPercentual {
+  display: block;
+  font-size: 12px;
+}
+
+.semCotacao {
+  color: var(--text-muted);
+  font-family: var(--fonte-sans);
+  font-size: 12px;
+}
+
+.cotacaoAnterior {
+  display: block;
+  color: var(--warning);
+  font-family: var(--fonte-sans);
+  font-size: 11px;
+}
+
+.alocacao {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.trilhoDaAlocacao {
+  display: block;
+  width: 80px;
+  height: 3px;
+  background: var(--border);
+}
+
+.barraDaAlocacao {
+  display: block;
+  height: 3px;
+  background: var(--accent);
+}
+
+/* lista do celular: no desktop fica escondida, e a tabela aparece */
+.lista {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemDaLista {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: 64px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.ladoEsquerdo,
+.ladoDireito {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ladoDireito {
+  align-items: flex-end;
+  font-family: var(--fonte-mono);
+  text-align: right;
+}
+
+.ladoDireito .pnlPercentual {
+  display: none;
+}
+
+.tickerDaLista {
+  font-weight: 600;
+}
+
+.tickerDaLista .numero {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* atalho para Simulações (card de destaque, DESIGN.md §4) */
+.atalho {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: 18px;
+  border: 1px solid var(--accent-tint-border);
+  border-radius: var(--raio);
+  background: var(--accent-tint-bg);
+}
+
+.atalho:hover {
+  border-color: var(--accent);
+}
+
+.rotuloDoAtalho {
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tituloDoAtalho {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.rodapeDasCotacoes {
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+/* tablet: as métricas em 2×2 */
+@media (max-width: 1024px) {
+  .metricas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* celular: tudo em pilha, métricas em 2×2 com divisórias, mini velas lado a
+   lado e ativos em linhas */
+@media (max-width: 640px) {
+  .principal {
+    padding: var(--espaco-4);
+  }
+
+  .valorPrincipal {
+    font-size: 34px;
+  }
+
+  .variacao {
+    font-size: 14px;
+  }
+
+  .metricas {
+    gap: 1px;
+    border: 1px solid var(--border);
+    border-radius: var(--raio);
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .metrica {
+    gap: 2px;
+    padding: 10px var(--espaco-3);
+    background: var(--surface);
+  }
+
+  .metrica dd {
+    font-size: 14px;
+  }
+
+  .velas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .miniVelas {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .precoDoPar {
+    font-size: 13px;
+  }
+
+  .variacaoDoPar {
+    font-size: 12px;
+  }
+
+  .graficoDasVelas {
+    height: 64px;
+  }
+
+  .cabecalhoDoCard {
+    padding: var(--espaco-3) 14px;
+  }
+
+  .rolagemDaTabela {
+    display: none;
+  }
+
+  .lista {
+    display: block;
+  }
+}

@@ -5,6 +5,7 @@ import {
   formatarData,
   formatarDataCurta,
   formatarMoeda,
+  formatarNumero,
   formatarPorcentagem,
   formatarPreco,
   formatarQuantidade,
@@ -93,6 +94,14 @@ describe('formatarPorcentagem', () => {
 
   it('mostra o − mesmo sem pedir sinal', () => {
     expect(formatarPorcentagem('-3.1')).toBe('−3,10%')
+  })
+})
+
+describe('formatarNumero', () => {
+  it('formata sem símbolo, com as casas pedidas', () => {
+    expect(formatarNumero('45986.4')).toBe('45.986,40')
+    expect(formatarNumero('-1234.5678', 3)).toBe('−1.234,568')
+    expect(formatarNumero('-0.001')).toBe('0,00')
   })
 })
 

@@ -74,6 +74,13 @@ export function formatarPorcentagem(valor: ValorDecimal, opcoes: OpcoesDeSinal =
   return `${sinal}${numero}%`
 }
 
+// Número sem símbolo, com casas fixas: "45.986,40". Serve aos eixos dos
+// gráficos, onde o símbolo da moeda repetido em cada marca só ocuparia espaço
+export function formatarNumero(valor: ValorDecimal, casas = 2): string {
+  const { sinal, numero } = formatarComCasas(valor, casas, false)
+  return `${sinal}${numero}`
+}
+
 // Quantidade de um ativo: até 8 casas, sem zeros à direita. "0,0412", "1.234,5"
 export function formatarQuantidade(valor: ValorDecimal, casasMaximas = 8): string {
   const arredondado = new Decimal(valor).toDecimalPlaces(casasMaximas)

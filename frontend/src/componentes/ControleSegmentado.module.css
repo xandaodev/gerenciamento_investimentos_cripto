@@ -36,3 +36,27 @@
     min-height: var(--alvo-de-toque);
   }
 }
+
+/* chips de período e timeframe (DESIGN.md §4): botões separados, o ativo com
+   fundo accent */
+.chips {
+  gap: 2px;
+  border: 0;
+  overflow: visible;
+}
+
+.chips .opcao {
+  min-width: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio-chip);
+}
+
+.chips .opcao + .opcao {
+  border-left: 1px solid var(--border-strong);
+}
+
+.chips .opcao[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}

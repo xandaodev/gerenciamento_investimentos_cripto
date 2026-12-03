@@ -1,0 +1,20 @@
+.aviso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--raio);
+  background: var(--warning-bg);
+}
+
+.titulo {
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.texto {
+  color: var(--text);
+  font-size: 13px;
+}
