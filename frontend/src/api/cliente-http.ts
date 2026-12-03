@@ -46,7 +46,9 @@ export interface RespostaDaApi<T> {
 // 2.2): um formulário de outro site não consegue mandá-lo
 export const CABECALHO_DA_SESSAO = 'X-CriptoVision-Sessao'
 const CAMINHO_DA_SESSAO = '/api/v1/sessao'
-const ROTAS_PUBLICAS = [CAMINHO_DA_SESSAO, '/api/v1/contas'] as const
+// Só o cadastro em si é público: uma rota de conta futura abaixo dele (a 3.2
+// traz a conta e a senha no v1) é privada e leva o token
+const CAMINHO_DO_CADASTRO = '/api/v1/contas'
 
 const SEM_CORPO = new Set([204, 205, 304])
 
@@ -65,8 +67,9 @@ function ehDaRota(caminho: string, rota: string): boolean {
   return caminho === rota || caminho.startsWith(`${rota}/`)
 }
 
+// A sessão inteira (login, renovação, encerramento) e o cadastro, só ele
 function ehRotaPublica(endereco: URL): boolean {
-  return ROTAS_PUBLICAS.some((rota) => ehDaRota(endereco.pathname, rota))
+  return ehDaRota(endereco.pathname, CAMINHO_DA_SESSAO) || endereco.pathname === CAMINHO_DO_CADASTRO
 }
 
 // Retry-After em segundos (o formato que a API usa); uma data HTTP fica de fora

@@ -159,6 +159,9 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
   let geracao = 0
   let renovacao: Promise<string | null> | null = null
   let verificacao: Promise<void> | null = null
+  // a conta cujos dados podem estar no cache das consultas, ou null depois de
+  // limpo
+  let loginDosDados: string | null = null
   const ouvintes = new Set<() => void>()
 
   function definir(nova: Sessao): void {
@@ -166,15 +169,24 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
     for (const ouvinte of ouvintes) ouvinte()
   }
 
+  function limparDados(): void {
+    loginDosDados = null
+    aoTrocarDeConta()
+  }
+
   // O relógio desta máquina pode estar errado. A validade conta a partir da hora
   // do servidor (cabeçalho Date), e o prazo é marcado no relógio daqui. Uma
   // validade estranha deixa a renovação só para o 401, sem renovar em laço
   function guardar({ login, tokenAcesso, expiraEm }: SessaoValida, cabecalhos: Headers): void {
+    // o cookie pode voltar de outra conta (outra aba entrou nela e o aviso ainda
+    // não chegou): o cache da anterior sai antes de a nova aparecer
+    if (loginDosDados !== null && loginDosDados !== login) limparDados()
     const recebidoEm = agora()
     const horaDoServidor = Date.parse(cabecalhos.get('Date') ?? '')
     const validade = expiraEm - (Number.isNaN(horaDoServidor) ? recebidoEm : horaDoServidor)
     const renovarApos = validade > 2 * FOLGA_DA_RENOVACAO_MS ? recebidoEm + validade - FOLGA_DA_RENOVACAO_MS : null
     acesso = { token: tokenAcesso, renovarApos }
+    loginDosDados = login
     geracao += 1
     definir({ situacao: 'autenticada', login })
   }
@@ -183,7 +195,7 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
     acesso = null
     geracao += 1
     definir({ situacao: 'anonima', motivo })
-    aoTrocarDeConta()
+    limparDados()
   }
 
   async function pedirRenovacao(geracaoDoPedido: number): Promise<string | null> {
@@ -242,7 +254,7 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
       )
       const sessao = validar(resposta.corpo)
       // nada do cache de antes (de outra conta, talvez) aparece para esta
-      aoTrocarDeConta()
+      limparDados()
       guardar(sessao, resposta.cabecalhos)
     })
     canal?.enviar({ tipo: 'entrou' })
@@ -285,7 +297,7 @@ export function criarGerenciadorDaSessao(dependencias: DependenciasDaSessao = {}
     // sessão nova pelo cookie. A geração não muda: uma renovação já na fila
     // precisa acontecer, e não desistir achando que alguém já renovou
     acesso = null
-    aoTrocarDeConta()
+    limparDados()
     void tentarDeNovo()
   })
 

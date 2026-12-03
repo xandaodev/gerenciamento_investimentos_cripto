@@ -301,6 +301,17 @@ describe('token nas chamadas', () => {
     expect(servidor.chamadasPara('/api/v1/contas')[0]?.cabecalhos.has('Authorization')).toBe(false)
   })
 
+  it('só o cadastro é público: uma rota de conta abaixo dele leva o token', async () => {
+    // a 3.2 traz a conta e a senha no v1; uma rota como esta não pode sair sem token
+    const servidor = servidorFalso()
+    await autenticado(servidor)
+    servidor.responder('/api/v1/contas/senha', () => new Response(null, { status: 204 }))
+
+    await clienteHttp('/api/v1/contas/senha', { method: 'PUT', body: '{}' })
+
+    expect(servidor.chamadasPara('/api/v1/contas/senha')[0]?.cabecalhos.get('Authorization')).toBe('Bearer t1')
+  })
+
   it('nunca vai para outra origem', async () => {
     const servidor = servidorFalso()
     await autenticado(servidor)
@@ -536,6 +547,36 @@ describe('várias abas', () => {
     })
     // o cache da Ana foi limpo antes de a sessão do Bruno chegar
     expect(aba2.aoTrocarDeConta).toHaveBeenCalled()
+  })
+
+  it('a renovação que volta com outra conta limpa o cache antes, mesmo sem o aviso da outra aba', async () => {
+    // outra aba entrou como Bruno, e o aviso dela ainda não chegou: o cookie
+    // desta já é o da sessão do Bruno
+    const servidor = servidorFalso()
+    const situacoesAoLimpar: unknown[] = []
+    const { gerenciador, aoTrocarDeConta } = await autenticado(servidor)
+    aoTrocarDeConta.mockImplementation(() => {
+      situacoesAoLimpar.push(situacao(gerenciador))
+    })
+    servidor.responder(TOTAIS, tokenRecusado, () => respostaJson({ moeda: 'USDT' }))
+    servidor.responder(RENOVACAO, () => sessaoAberta('t-bruno', { login: 'bruno' }))
+
+    await clienteHttp(TOTAIS)
+
+    expect(situacao(gerenciador)).toEqual({ situacao: 'autenticada', login: 'bruno' })
+    // limpo uma vez, ainda com a Ana na tela: nada dela aparece para o Bruno
+    expect(situacoesAoLimpar).toEqual([{ situacao: 'autenticada', login: 'ana.souza' }])
+  })
+
+  it('a renovação da mesma conta não limpa o cache', async () => {
+    const servidor = servidorFalso()
+    const { aoTrocarDeConta } = await autenticado(servidor)
+    servidor.responder(TOTAIS, tokenRecusado, () => respostaJson({ moeda: 'USDT' }))
+    servidor.responder(RENOVACAO, () => sessaoAberta('t2'))
+
+    await clienteHttp(TOTAIS)
+
+    expect(aoTrocarDeConta).not.toHaveBeenCalled()
   })
 
   it('mensagens estranhas no canal são ignoradas', async () => {
