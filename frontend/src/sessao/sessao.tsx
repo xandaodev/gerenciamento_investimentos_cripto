@@ -1,31 +1,45 @@
-// Estado da sessão do usuário, lido pelas rotas privadas e pelo layout.
-//
-// A 2.5 só define o formato e um provedor que recebe o controle pronto. A 2.6
-// cria o controle de verdade: token de acesso só em memória, renovação pelo
-// cookie ao abrir o app, abrir e encerrar a sessão no /api/v1/sessao.
-import { createContext, use, type ReactNode } from 'react'
+// Estado da sessão do usuário para os componentes: as rotas privadas, as telas
+// de entrar e de criar conta e o layout. Quem cuida do token e das renovações é
+// o gerenciador (gerenciador.ts); aqui ele só vira um contexto do React.
+import { createContext, use, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 
-export type Sessao =
-  // ao abrir o app, enquanto a renovação pelo cookie não responde
-  | { readonly situacao: 'verificando' }
-  | { readonly situacao: 'anonima' }
-  | { readonly situacao: 'autenticada'; readonly login: string }
+import type { Credenciais } from '../api/gerado/modelos'
+import type { GerenciadorDaSessao, Sessao } from './gerenciador'
+
+export type { MotivoSemSessao, Sessao } from './gerenciador'
 
 export interface ControleDaSessao {
   readonly sessao: Sessao
+  readonly entrar: (credenciais: Credenciais) => Promise<void>
   readonly sair: () => Promise<void>
-}
-
-// Até a 2.6, ninguém entra: toda rota privada leva ao /entrar
-export const SESSAO_ANONIMA: ControleDaSessao = {
-  sessao: { situacao: 'anonima' },
-  sair: () => Promise.resolve(),
+  readonly tentarDeNovo: () => Promise<void>
 }
 
 const ContextoDaSessao = createContext<ControleDaSessao | null>(null)
 
 export function ProvedorDaSessao({ controle, children }: { controle: ControleDaSessao; children: ReactNode }) {
   return <ContextoDaSessao value={controle}>{children}</ContextoDaSessao>
+}
+
+// O provedor do app: o estado acompanha o gerenciador
+export function ProvedorDoGerenciador({
+  gerenciador,
+  children,
+}: {
+  gerenciador: GerenciadorDaSessao
+  children: ReactNode
+}) {
+  const sessao = useSyncExternalStore(gerenciador.inscrever, gerenciador.sessao)
+  const controle = useMemo<ControleDaSessao>(
+    () => ({
+      sessao,
+      entrar: gerenciador.entrar,
+      sair: gerenciador.sair,
+      tentarDeNovo: gerenciador.tentarDeNovo,
+    }),
+    [sessao, gerenciador],
+  )
+  return <ProvedorDaSessao controle={controle}>{children}</ProvedorDaSessao>
 }
 
 export function useSessao(): ControleDaSessao {

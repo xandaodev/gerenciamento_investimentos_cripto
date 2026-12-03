@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { CHAVE_DA_MOEDA } from '../moeda/moeda'
 import { CAMBIO_PADRAO, controleDaSessao, renderizarApp, respostaJson, simularApi } from '../testes/renderizar'
@@ -82,7 +82,22 @@ describe('Cabecalho', () => {
     await usuario.click(botaoDaConta)
     await usuario.click(cabecalho().getByRole('button', { name: 'Sair' }))
     expect(controle.sair).toHaveBeenCalledOnce()
-    expect(botaoDaConta).toHaveAttribute('aria-expanded', 'false')
+    // com a sessão encerrada, a rota privada leva ao /entrar (rotas.test.tsx)
+  })
+
+  it('o menu da conta avisa quando o servidor não confirma a saída', async () => {
+    simularApi()
+    const controle = controleDaSessao()
+    vi.mocked(controle.sair).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const { usuario } = renderizarApp({ controle })
+
+    await usuario.click(cabecalho().getByRole('button', { name: 'Conta' }))
+    await usuario.click(cabecalho().getByRole('button', { name: 'Sair' }))
+
+    expect(await cabecalho().findByRole('alert')).toHaveTextContent(
+      'Não foi possível sair: Não foi possível falar com o servidor. Confira a sua conexão.',
+    )
+    expect(cabecalho().getByRole('button', { name: 'Sair' })).toBeEnabled()
   })
 
   it('o menu da conta fecha com um clique fora', async () => {

@@ -30,6 +30,13 @@ export function codigoParaSuporte(erro: unknown): string | null {
   return erro instanceof ErroDaApi ? erro.requestId : null
 }
 
+// Em quantos segundos tentar de novo depois de um 429 (o Retry-After); 0 para
+// qualquer outro erro
+export function segundosParaTentarDeNovo(erro: unknown): number {
+  if (!(erro instanceof ErroDaApi) || erro.status !== 429) return 0
+  return erro.segundosParaTentarDeNovo ?? 0
+}
+
 const MAXIMO_DE_REPETICOES = 2
 
 // Repetir só o que pode dar certo na próxima vez: falha de rede e erro 5xx.

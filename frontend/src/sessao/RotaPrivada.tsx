@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { Esqueleto } from '../componentes/Esqueleto'
+import { EstadoDeErro } from '../componentes/EstadoDeErro'
 import estilos from './RotaPrivada.module.css'
 import { useSessao } from './sessao'
 
@@ -18,23 +19,43 @@ export function caminhoDeVolta(estado: unknown): string {
   return `${de.pathname}${busca}${ancora}`
 }
 
-// Rotas que exigem sessão (decisão AM): enquanto a sessão é verificada, um
-// esqueleto; sem sessão, o /entrar, lembrando de onde o usuário veio
+// Enquanto a sessão é verificada ao abrir o app, um esqueleto
+export function VerificandoSessao() {
+  return (
+    <div className={estilos.verificando} aria-busy="true">
+      <span className="somente-leitor">Carregando</span>
+      <Esqueleto altura="48px" />
+    </div>
+  )
+}
+
+// Rotas que exigem sessão (decisão AM). Sem sessão, o /entrar, lembrando de onde
+// o usuário veio; depois do "Sair", não: quem entrar em seguida (outra pessoa,
+// talvez) começa do início
 export function RotaPrivada() {
-  const { sessao } = useSessao()
+  const { sessao, tentarDeNovo } = useSessao()
   const local = useLocation()
 
-  if (sessao.situacao === 'verificando') {
+  if (sessao.situacao === 'verificando') return <VerificandoSessao />
+
+  if (sessao.situacao === 'indisponivel') {
     return (
-      <div className={estilos.verificando} aria-busy="true">
-        <span className="somente-leitor">Carregando</span>
-        <Esqueleto altura="48px" />
-      </div>
+      <main className={estilos.indisponivel}>
+        <title>Erro · CriptoVision</title>
+        <EstadoDeErro
+          erro={sessao.erro}
+          titulo="Não foi possível verificar a sua sessão"
+          aoTentarDeNovo={() => {
+            void tentarDeNovo()
+          }}
+        />
+      </main>
     )
   }
 
   if (sessao.situacao === 'anonima') {
-    return <Navigate to="/entrar" replace state={{ de: local }} />
+    const estado = sessao.motivo === 'saiu' ? undefined : { de: local }
+    return <Navigate to="/entrar" replace state={estado} />
   }
 
   return <Outlet />

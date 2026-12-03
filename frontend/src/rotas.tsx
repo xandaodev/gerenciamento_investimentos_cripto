@@ -1,7 +1,8 @@
 import type { RouteObject } from 'react-router'
 
 import { LayoutPrivado } from './layout/LayoutPrivado'
-import { PaginaDeAcesso } from './paginas/PaginaDeAcesso'
+import { PaginaDeCadastro } from './paginas/acesso/PaginaDeCadastro'
+import { PaginaDeEntrar } from './paginas/acesso/PaginaDeEntrar'
 import { PaginaDeErro } from './paginas/PaginaDeErro'
 import { PaginaEmConstrucao } from './paginas/PaginaEmConstrucao'
 import { PaginaMais } from './paginas/PaginaMais'
@@ -14,8 +15,8 @@ export const rotas: RouteObject[] = [
   {
     errorElement: <PaginaDeErro />,
     children: [
-      { path: '/entrar', element: <PaginaDeAcesso titulo="Entrar" /> },
-      { path: '/cadastro', element: <PaginaDeAcesso titulo="Criar conta" /> },
+      { path: '/entrar', element: <PaginaDeEntrar /> },
+      { path: '/cadastro', element: <PaginaDeCadastro /> },
       {
         element: <RotaPrivada />,
         children: [

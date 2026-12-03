@@ -7,7 +7,7 @@ import { controleDaSessao, renderizarApp, simularApi } from './testes/renderizar
 describe('rotas privadas', () => {
   it('sem sessão, levam ao /entrar', async () => {
     simularApi()
-    const { roteador } = renderizarApp({ caminho: '/ativos', controle: controleDaSessao({ situacao: 'anonima' }) })
+    const { roteador } = renderizarApp({ caminho: '/ativos', controle: controleDaSessao({ situacao: 'anonima', motivo: 'sem-sessao' }) })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument()
     expect(roteador.state.location.pathname).toBe('/entrar')
@@ -85,7 +85,7 @@ describe('rotas públicas', () => {
 
   it('um caminho desconhecido mostra a página não encontrada', async () => {
     simularApi()
-    renderizarApp({ caminho: '/nao-existe', controle: controleDaSessao({ situacao: 'anonima' }) })
+    renderizarApp({ caminho: '/nao-existe', controle: controleDaSessao({ situacao: 'anonima', motivo: 'sem-sessao' }) })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeInTheDocument()
   })

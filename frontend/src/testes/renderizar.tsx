@@ -12,8 +12,14 @@ import { ProvedorDaMoeda } from '../moeda/moeda'
 import { rotas } from '../rotas'
 import { ProvedorDaSessao, type ControleDaSessao, type Sessao } from '../sessao/sessao'
 
+// Uma sessão pronta, sem gerenciador: para testar telas e rotas em cada situação
 export function controleDaSessao(sessao: Sessao = { situacao: 'autenticada', login: 'ana.souza' }): ControleDaSessao {
-  return { sessao, sair: vi.fn(() => Promise.resolve()) }
+  return {
+    sessao,
+    entrar: vi.fn(() => Promise.resolve()),
+    sair: vi.fn(() => Promise.resolve()),
+    tentarDeNovo: vi.fn(() => Promise.resolve()),
+  }
 }
 
 export function respostaJson(corpo: unknown, status = 200, cabecalhos: Record<string, string> = {}): Response {
@@ -30,7 +36,8 @@ export const CAMBIO_PADRAO: CambioUsdBrl = {
   publicadaEm: '2026-12-02T16:04:00Z',
 }
 
-type Resposta = Response | (() => Response) | (() => Promise<Response>)
+// Quem responde a uma chamada recebe as opções do fetch (método, cabeçalhos, corpo)
+export type Resposta = Response | ((opcoes: RequestInit | undefined) => Response | Promise<Response>)
 
 // Troca o fetch por respostas fixas, por caminho ("/api/v1/cambio/usd-brl").
 // O câmbio responde com CAMBIO_PADRAO se o teste não disser outra coisa; um
@@ -40,12 +47,12 @@ export function simularApi(respostas: Record<string, Resposta> = {}) {
     '/api/v1/cambio/usd-brl': () => respostaJson(CAMBIO_PADRAO),
     ...respostas,
   }
-  const fetchFalso = vi.fn(async (entrada: RequestInfo | URL) => {
+  const fetchFalso = vi.fn(async (entrada: RequestInfo | URL, opcoes?: RequestInit) => {
     const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
     const caminho = new URL(url, 'http://localhost').pathname
     const resposta = todas[caminho]
     if (resposta === undefined) throw new Error(`Chamada inesperada à API: ${caminho}`)
-    return typeof resposta === 'function' ? resposta() : resposta.clone()
+    return typeof resposta === 'function' ? resposta(opcoes) : resposta.clone()
   })
   vi.stubGlobal('fetch', fetchFalso)
   return fetchFalso
