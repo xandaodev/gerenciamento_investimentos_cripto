@@ -123,7 +123,7 @@ br.com.criptovision
 
 ### `config`
 
-* `AgendamentoConfiguration`: liga o `@EnableScheduling`. Os jobs agendados são a limpeza diária das sessões (`LimpezaDeSessoes`, veja "Sessão do frontend" na seção 6) e a atualização da PTAX (`AtualizacaoDoCambio`, seção 9.1);
+* `AgendamentoConfiguration`: liga o `@EnableScheduling`. Os jobs agendados são a limpeza diária das sessões (`LimpezaDeSessoes`, veja "Sessão do frontend" na seção 6) a atualização da PTAX (`AtualizacaoDoCambio`, seção 9.1) e a dos preços diários (`AtualizacaoDosPrecosDiarios`, seção 9.2);
 * `CotacaoConfiguration`: expõe um bean `Clock` (UTC), injetado onde há lógica dependente de tempo, o que permite controlar o tempo nos testes;
 * `OpenApiConfiguration`: metadados do Swagger, tags, o esquema de segurança `bearerAuth` e os dois grupos do OpenAPI: `v1` (`/api/v1/**`, em `/v3/api-docs/v1`, com servidor relativo `/` e só as tags usadas) e `atual` (o resto, em `/v3/api-docs/atual`). O `/v3/api-docs` sem grupo continua com tudo.
 
@@ -166,6 +166,14 @@ Classes atuais:
 * `ResultadoCotacoes`: resultado de uma consulta em lote, com as cotações obtidas e os tickers indisponíveis;
 * `TickerNormalizer`: normalização de tickers e de nomes conhecidos;
 * `VelasService`, `ConsultaDeVelas`, `VelasClient` e `BinanceVelasClient`: as velas do gráfico (seção 9, "Velas"), com `IntervaloDeVela`, `Vela` e `VelasDoAtivo`.
+
+### `precos`
+
+Contém o fechamento diário de cada ativo em uso (seção 9.2).
+
+* `PrecosDiariosService`: a carga das velas diárias desde a primeira transação de cada ticker, em blocos de 1.000 dias, idempotente, e a leitura dos fechamentos de um período;
+* `AtualizacaoDosPrecosDiarios`: o agendamento (00h10 UTC) e a execução na subida, com o log e a métrica;
+* `PrecoDiario` (entidade da tabela `precos_diarios`, com a chave `ticker` + `data`), `TickerEmUso` e `PrecoDiarioRepository`.
 
 ### `cambio`
 
@@ -480,9 +488,10 @@ V6__indice_historico_por_usuario.sql     índice (usuario_id, data, id) em trans
 V7__cria_sessoes_refresh.sql             tabela sessoes_refresh (sessão do frontend)
 V8__cria_cambio_ptax.sql                 tabela cambio_ptax (PTAX de fechamento, uma linha por dia útil)
 V9__adiciona_taxa_corretora_e_origem.sql taxa, corretora e origem em transacoes
+V10__cria_precos_diarios.sql             tabela precos_diarios (fechamento por ticker e dia UTC)
 ```
 
-O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`, e os tipos, padrões e o `CHECK` da V9, no `MigracoesMysqlIT`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
+O `ddl-auto=validate` não confere precisão, escala nem a regra das FKs. Por isso o `MigracoesMysqlIT` confere o `DECIMAL(38, 18)` da V3, o `CASCADE` da V5, o índice da V6 e, na V7, o `CASCADE`, a unicidade do hash, o `ascii_bin` do hash e da família e o `DATETIME(6)` das datas, direto no `information_schema`. O `DECIMAL(12, 6)` da V8 é conferido no `CambioMysqlIT`, os tipos, padrões e o `CHECK` da V9, no `MigracoesMysqlIT`, e a chave e o `CHECK` da V10, no `PrecosDiariosMysqlIT`. A entidade `Transacao` declara o mesmo índice em `@Table(indexes)`, para o H2 dos testes. A entidade `Transacao` tem `@OnDelete(CASCADE)`, para que o schema do H2 nos testes também apague as transações junto com o usuário.
 
 O Hibernate apenas valida o schema criado pelo Flyway:
 
@@ -1106,6 +1115,38 @@ cambio.atualizacao-cron=0 0,30 13-19 * * MON-FRI
 
 Os dois perfis de teste apontam a URL para `http://localhost` e desligam a execução da subida e a agendada (`cambio.atualizacao-cron=-`): nenhum teste chama o Banco Central.
 
+## 9.2 Preços diários
+
+A série do gráfico de patrimônio (etapa 2.4e) precisa do preço de cada ativo em cada dia. A tabela `precos_diarios` (V10) guarda o fechamento diário de cada ativo em uso, no dia UTC (decisão AK do `PLANO_ETAPAS.md`), vindo das velas diárias da Binance:
+
+```text
+ticker      VARCHAR(20)      parte da chave
+data        DATE             parte da chave (o dia UTC da vela)
+fechamento  DECIMAL(38, 18)  CHECK > 0
+```
+
+É dado de mercado, compartilhado entre os usuários: não tem usuário nem nada pessoal, e por isso não entra na exportação nem na exclusão da conta. A entidade `PrecoDiario` implementa `Persistable`, como a `CambioPtax`, para o `saveAll` não fazer um SELECT antes de cada INSERT.
+
+**Carga (`PrecosDiariosService.atualizar`).**
+
+* Os tickers em uso vêm de `PrecoDiarioRepository.tickersEmUso`, com a data da primeira transação de cada um. É a única consulta de transações sem filtro de usuário, de propósito: o resultado é só o ticker e a data mais antiga, sem dizer de quem é nem quantas transações há. Os tickers passam pelo `TickerNormalizer` (`bitcoin` e `BTC` viram um só); o USDT e os fora do formato atual ficam de fora.
+* Cada ticker é carregado desde o dia da primeira transação até ontem (UTC), em blocos de 1.000 dias: cada bloco é uma chamada ao `/klines` com `startTime`, pela `ConsultaDeVelas` (coalescência e o circuit breaker da Binance, seção 9). A vela de hoje, ainda em formação, nunca é gravada.
+* Idempotente: só busca os dias depois do último gravado e, se uma transação retroativa trouxe o início para trás, os dias antes do primeiro. A gravação ainda ignora as datas que já existem. Um buraco no meio não é buscado de novo.
+* Dias sem vela (antes da listagem do par, decisão AF, ou uma falha da Binance) ficam sem linha, nunca com zero. Um ativo usado antes da listagem custa uma chamada por execução, que confirma que não há dias antes do primeiro gravado. Na série (2.4e), esses dias usam o preço da última transação do usuário no ativo, marcados como estimados.
+* Um ticker que a Binance não tem é pulado com um WARN, e os outros seguem. A Binance fora do ar interrompe a execução: os blocos já gravados ficam, e a próxima execução continua de onde parou.
+* `synchronized`: a execução da subida e a agendada nunca rodam juntas na mesma instância. Com mais de uma instância, as duas podem buscar os mesmos dias, e a chave primária recusa a gravação em dobro (a execução falha e a próxima segue). Uma trava distribuída entra com o ShedLock (veja a dívida 14 da seção 15).
+
+**Agendamento (`AtualizacaoDosPrecosDiarios`).** Na subida da API, em segundo plano pelo `TaskScheduler` (`precos.atualizar-na-subida`, `PRECOS_ATUALIZAR_NA_SUBIDA`, padrão `true`), e todo dia às 00h10 UTC (`precos.atualizacao-cron`, `0 10 0 * * *`), quando a vela de ontem já fechou. Cada execução conta em `criptovision.precos.atualizacao` (`resultado` `sucesso` ou `falha`); um erro inesperado também vai para `criptovision.erros.internos`.
+
+**Leitura.** `PrecosDiariosService.fechamentosEntre(ticker, de, ate)` devolve um `NavigableMap` de data para fechamento, sem os dias sem preço. Nenhum endpoint lê a tabela ainda: ela é a base da 2.4e.
+
+```properties
+precos.atualizar-na-subida=${PRECOS_ATUALIZAR_NA_SUBIDA:true}
+precos.atualizacao-cron=0 10 0 * * *
+```
+
+Os dois perfis de teste desligam a execução da subida e a agendada (`precos.atualizacao-cron=-`).
+
 ---
 
 ## 10. Endpoints atuais
@@ -1469,6 +1510,7 @@ Além das métricas que o Spring já publica (`http_server_requests`, com o stat
 | `criptovision.sessoes.reuso` | nenhuma | todo reuso de um token de renovação (a família inteira é revogada): sinal de cookie copiado |
 | `criptovision.cotacoes.provedor.indisponivel` | `resultado` (`cotacao_anterior`, `sem_cotacao`) | toda falha da Binance, pelo que a API fez: usou uma cotação anterior ou ficou sem cotação |
 | `criptovision.cambio.atualizacao` | `resultado` (`sucesso`, `falha`) | cada execução da atualização da PTAX que consultou ou tentou consultar o Banco Central. Falhas seguidas num dia útil à tarde deixam o câmbio no boletim anterior |
+| `criptovision.precos.atualizacao` | `resultado` (`sucesso`, `falha`) | cada execução da carga dos preços diários (seção 9.2). Uma falha deixa os dias que faltam para a próxima execução |
 
 As tags nunca levam IDs, tickers ou logins, para que o número de séries não cresça sem limite. Ticker desconhecido (`400`) não conta como falha do provedor.
 
@@ -1547,6 +1589,8 @@ Grupos atuais:
 * `BackupMysqlIT`, que constrói a imagem de `backup/Dockerfile` (em `../backup`, porque o Maven roda em `backend/`) e verifica, contra um MySQL que exige TLS e um bucket S3 de teste (`rclone serve s3`): que o backup chega cifrado ao servidor e ao bucket, sem nenhum texto do banco legível; o teste de restauração num MySQL temporário; a restauração com os valores de 18 casas exatos; a exigência de `--confirmar`; a recusa de uma senha errada; a restauração a partir do bucket quando o servidor perdeu os arquivos; e a recusa de rodar sem `BACKUP_SENHA`;
 * `ConexaoSeguraMysqlIT`, que verifica que o pool da aplicação conecta com TLS num MySQL que exige transporte seguro e que uma conexão sem TLS é recusada. O container dos testes roda com `--require-secure-transport=ON`, e a aplicação conecta com `sslMode=REQUIRED` e sem `allowPublicKeyRetrieval`, como no `docker-compose.yml`;
 * `MigracoesMysqlIT`, que verifica que todas as migrations foram aplicadas, as colunas, os padrões e o `CHECK` da taxa da V9 (uma linha gravada sem as colunas novas fica com taxa zero e origem `MANUAL`), que `quantidade` e `preco_unitario` são `DECIMAL(38, 18)` (o `validate` do Hibernate não confere precisão nem escala), que valores no limite da validação são gravados e lidos sem perda e, na `sessoes_refresh`, o `ascii_bin`, o `DATETIME(6)`, os nulos, o hash único e o `CASCADE`;
+* `PrecosDiariosServiceTest` (com uma Binance falsa, `VelasDiariasFalsas`: carga em blocos de 1.000 dias, a vela de hoje fora, a segunda execução sem chamada, o dia novo, os dias antes da listagem sem linha, um dia sem vela não buscado de novo, a transação retroativa de outro usuário, o ticker sem par pulado, a normalização e o USDT, a Binance fora do ar no meio e nenhuma chamada sem transações) e `AtualizacaoDosPrecosDiariosTest` (as métricas de sucesso e falha, o erro inesperado e o agendamento da subida);
+* `PrecosDiariosMysqlIT`, que verifica no MySQL os tipos e a chave da V10, o `CHECK` do fechamento, a carga em blocos sem duplicar e as 18 casas do fechamento;
 * `CambioMysqlIT`, que verifica a gravação idempotente da PTAX (duas atualizações com os mesmos boletins não duplicam nem alteram nada), o `DECIMAL(12, 6)` e os microssegundos da V8 e a PTAX de um feriado e de um fim de semana;
 * `RenovacaoConcorrenteMysqlIT`, com duas renovações do mesmo cookie: uma determinística, em que a segunda espera (no `PROCESSLIST`) a trava da primeira e depois encontra o token usado, e uma corrida real repetida 10 vezes. Em todas, só uma renovação passa, a outra é reuso, e o token que a vencedora criou também cai;
 * `ConcorrenciaTransacoesMysqlIT`, que executa o mesmo cenário do `ConcorrenciaTransacoesTest` (os dois herdam de `CenarioConcorrenciaTransacoes`) sob o REPEATABLE READ do InnoDB. Só ele detecta uma leitura comum feita antes do `SELECT ... FOR UPDATE`, porque o H2 não reproduz o snapshot de leitura do MySQL.

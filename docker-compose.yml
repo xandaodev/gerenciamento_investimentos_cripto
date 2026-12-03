@@ -105,6 +105,7 @@ services:
       CAMBIO_CONNECT_TIMEOUT: ${CAMBIO_CONNECT_TIMEOUT:-5s}
       CAMBIO_READ_TIMEOUT: ${CAMBIO_READ_TIMEOUT:-30s}
       CAMBIO_ATUALIZAR_NA_SUBIDA: ${CAMBIO_ATUALIZAR_NA_SUBIDA:-true}
+      PRECOS_ATUALIZAR_NA_SUBIDA: ${PRECOS_ATUALIZAR_NA_SUBIDA:-true}
 
   frontend:
     # imagem multi-stage (frontend/Dockerfile): o Node gera o build do Vite, e um

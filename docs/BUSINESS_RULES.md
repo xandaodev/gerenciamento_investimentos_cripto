@@ -1050,6 +1050,21 @@ As velas do par do ativo contra o USDT na Binance, da mais antiga para a mais no
 O preço e a variação de 24 horas de qualquer ativo, com as mesmas regras do resumo (seção 20): cache, cotação anterior marcada como desatualizada com a Binance fora do ar, `400` para ticker que a Binance não tem e `503` sem cotação anterior. O USDT vale 1, com variação zero. A tela de nova transação usa este endpoint para o preço de um ativo que o usuário ainda não tem.
 
 Nos dois endpoints, o ticker é normalizado como no cadastro (`bitcoin` vira `BTC`) e precisa ter de 1 a 20 letras e números.
+
+---
+
+## 22.2 Preços diários
+
+O CriptoVision guarda o preço de fechamento de cada ativo em uso, por dia, para a série do gráfico de patrimônio (etapa 2.4e). As regras:
+
+* **Dia UTC:** o fechamento de um dia é o da vela diária da Binance, que vai de 00h00 a 23h59 UTC (decisão AK). É o mesmo dia que a Binance mostra. No horário de Brasília, o dia do preço começa às 21h do dia anterior.
+* **Desde quando:** desde o dia da primeira transação do ativo, de qualquer usuário. Uma transação retroativa traz o início para trás na próxima carga.
+* **Quando:** na subida da API e todo dia às 00h10 UTC (21h10 em Brasília), quando a vela de ontem já fechou. O dia de hoje nunca é gravado, porque a vela dele ainda muda: o preço de hoje é a cotação ao vivo.
+* **Sem preço não é zero:** um dia sem vela (antes de o par ser listado na Binance, decisão AF, ou por uma falha dela) fica sem preço. A série do gráfico usa, nesses dias, o preço da última transação do usuário no ativo e marca o ponto como estimado.
+* **Ativo que a Binance não tem:** fica sem preço diário, sem impedir os outros.
+* **Não é dado pessoal:** a tabela não diz quem tem cada ativo. Por isso não entra na exportação da conta nem é apagada com ela.
+* O fechamento é guardado com até 18 casas decimais, exato, como a Binance o informa.
+
 ---
 
 ## 23. Simulação de DCA

@@ -151,6 +151,7 @@ A aplicação lê as credenciais de variáveis de ambiente. O arquivo [`.env.exa
 | `COTACOES_CONNECT_TIMEOUT`, `COTACOES_READ_TIMEOUT`, `COTACOES_CACHE_TTL`, `COTACOES_CACHE_MAX_STALE` | Não | Timeouts e cache das cotações |
 | `COTACOES_INDIVIDUAL_PARALELISMO`, `COTACOES_INDIVIDUAL_TEMPO_MAXIMO`, `COTACOES_CIRCUIT_BREAKER_ESPERA`, `COTACOES_CIRCUIT_BREAKER_CHAMADA_LENTA` | Não | Consulta individual (padrão: 4 por vez, 5s no total) e circuit breaker da Binance (padrão: 30s aberto, chamada lenta acima de 3s) |
 | `CAMBIO_BCB_BASE_URL`, `CAMBIO_CONNECT_TIMEOUT`, `CAMBIO_READ_TIMEOUT` | Não | API Olinda do Banco Central, de onde vem a PTAX, e os timeouts da consulta (padrão: 5s e 30s) |
+| `PRECOS_ATUALIZAR_NA_SUBIDA` | Não | `false` não carrega os preços diários na subida da API; o agendamento das 00h10 UTC continua (padrão: `true`). Na primeira subida, a API carrega o histórico de cada ativo em uso em segundo plano |
 | `CAMBIO_ATUALIZAR_NA_SUBIDA` | Não | `false` não atualiza a PTAX na subida da API; o agendamento dos dias úteis continua (padrão: `true`). Na primeira subida, a API carrega o histórico desde 2009 em segundo plano |
 | `MANAGEMENT_SERVER_PORT` / `MANAGEMENT_SERVER_ADDRESS` | Não | Porta e endereço do Actuator (padrão: `8081` em `127.0.0.1`). Use `0.0.0.0` só para um Prometheus coletar as métricas de outro container |
 | `JPA_SHOW_SQL` | Não | `true` manda o SQL do Hibernate para o log. Útil no ambiente local, nunca em produção (padrão: `false`) |
