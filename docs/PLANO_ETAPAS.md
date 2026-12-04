@@ -282,6 +282,7 @@ Testes: unitários de rotação, validade e reuso com `Clock`; `SessaoHttpTest` 
 ### 2.9b — Transações (`feat/front-transacoes`)
 
 - Lista geral paginada, com filtros por ativo, tipo e período. Editar (o mesmo formulário) e excluir com confirmação, mostrando o 409 quando a mudança quebraria o histórico.
+- Como ficou: filtros e página na URL (o `?ativo=` do "Ver em Transações"), período com os dois dias inclusivos no fuso do navegador, edição em `/transacoes/{id}/editar` num diálogo sobre a lista, com o saldo da venda sem a transação editada, e a prévia da edição sem o efeito no preço médio (decisão AX). Regras em BUSINESS_RULES §22.7.
 
 ### 2.10 — Simulações (`feat/front-simulacoes`)
 
@@ -296,7 +297,7 @@ Comparação e TWR (3.1), modo privacidade e Configurações (3.2), alocação (
 
 ## Decisões em aberto
 
-De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-02. De O a U, a resposta vem na etapa indicada. De AA a AN, surgiram no plano detalhado da etapa 2 e foram aceitas em 2026-12-02 (AM e AN registram as mudanças da 2.5 em relação ao combinado). AO e AP foram tomadas na 2.5, e AQ e AR na 2.6, seguindo a recomendação; o autor aceitou AQ e AR na revisão do PR, em 2026-12-03. AS e AT foram tomadas na 2.8, seguindo a recomendação. AU, AV e AW foram tomadas na 2.9a, seguindo a recomendação, e o autor as aceitou na revisão do PR, em 2026-12-04.
+De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-02. De O a U, a resposta vem na etapa indicada. De AA a AN, surgiram no plano detalhado da etapa 2 e foram aceitas em 2026-12-02 (AM e AN registram as mudanças da 2.5 em relação ao combinado). AO e AP foram tomadas na 2.5, e AQ e AR na 2.6, seguindo a recomendação; o autor aceitou AQ e AR na revisão do PR, em 2026-12-03. AS e AT foram tomadas na 2.8, seguindo a recomendação. AU, AV e AW foram tomadas na 2.9a, seguindo a recomendação, e o autor as aceitou na revisão do PR, em 2026-12-04. AX foi tomada na 2.9b, seguindo a recomendação.
 
 | # | Quando | Decisão ou conflito | Recomendação | Resposta |
 |---|---|---|---|---|
@@ -349,5 +350,6 @@ De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-
 | **AU** | 2.9a | Como ler os números digitados: em pt-BR a vírgula separa as casas e o ponto, os milhares, mas quem copia um preço da Binance cola com ponto decimal | Vírgula ou ponto como separador decimal, um só por número, sem separador de milhar: `68.420` é 68,42, e `68.420,50` é recusado com uma mensagem, nunca adivinhado. O preço vem preenchido pela cotação e a prévia mostra o total, para a pessoa conferir. Alternativa: só a vírgula, recusando o ponto (mais seguro contra o engano do milhar, mas recusa todo preço colado da Binance) | Aceita |
 | **AV** | 2.9a | O campo de data abre com a hora atual, até o minuto. Enviada assim, uma transação registrada logo depois de outra no mesmo minuto ficaria antes dela no histórico (a anterior tem os segundos do servidor), e uma venda logo depois da compra seria recusada por falta de saldo | Sem mudar o campo, a data não vai para a API, e vale o momento do registro, com os segundos do servidor; o campo avisa "Sem mudar, vale a hora do registro". Mudada, ela vai com o deslocamento do fuso. A prévia usa a posição de hoje e, para uma data anterior à última transação do ativo, explica que o efeito depende do histórico, em vez de mostrar um número que o replay mudaria | Aceita |
 | **AW** | 2.9a | O plano dizia que a quantidade tirada do valor total seria "arredondada a 18 casas" | Cortar para baixo (`ROUND_DOWN`): arredondar para cima poderia passar do valor digitado e, numa venda de tudo pelo valor, do saldo, e o backend recusaria por 10⁻¹⁸. A prévia mostra a quantidade inteira que será gravada | Aceita |
+| **AX** | 2.9b | Na edição, a prévia da 2.9a (novo preço médio ou lucro realizado) partiria da posição de hoje, que já inclui a transação editada, e daria um número errado | Mostrar só o total, a quantidade e a taxa, e dizer que o efeito aparece na tela do ativo depois de salvar. Calcular o efeito exigiria refazer no front o histórico do ativo com a mudança, que é cálculo financeiro novo (Opus, PR sensível); se fizer falta, entra depois da 2.10, com os casos compartilhados da decisão F | Tomada seguindo a recomendação; aguarda o autor |
 
 O link do canvas no topo do `docs/design/DESIGN.md` pode ir para o repositório (confirmado pelo autor).
