@@ -24,9 +24,17 @@
   min-width: 0;
 }
 
-/* o tipo com a altura dos campos */
+/* o tipo com a altura dos campos, as três opções dividindo a largura (no
+   celular, a coluna tem metade da tela) */
+.tipos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .tipos > button {
+  min-width: 0;
   min-height: calc(var(--alvo-de-toque) - 2px);
+  padding: 0 var(--espaco-2);
 }
 
 .limpar {

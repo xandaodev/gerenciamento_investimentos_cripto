@@ -1,6 +1,6 @@
 import { keepPreviousData } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useOutlet, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useOutlet, useSearchParams, type NavigateOptions } from 'react-router'
 
 import { useListarTransacoes } from '../../api/gerado/criptovision'
 import type { TransacaoDoUsuario } from '../../api/gerado/modelos'
@@ -83,6 +83,21 @@ function Paginacao({ pagina, totalDePaginas, aoMudar }: PropriedadesDaPaginacao)
 export function PaginaTransacoes() {
   const [busca, setBusca] = useSearchParams()
   const { search } = useLocation()
+
+  // A busca pedida por último. O setSearchParams monta a URL nova a partir da
+  // busca do último render, e a navegação no navegador não é imediata: dois
+  // filtros mudados em seguida (o "De" e o "Até") perderiam o primeiro. Cada
+  // mudança parte da última pedida; quando a URL muda, vale a dela
+  const buscaPedida = useRef<URLSearchParams | null>(null)
+  useEffect(() => {
+    buscaPedida.current = null
+  }, [busca])
+  function mudarBusca(mudar: (atual: URLSearchParams) => URLSearchParams, opcoes?: NavigateOptions) {
+    const nova = mudar(buscaPedida.current ?? busca)
+    buscaPedida.current = nova
+    setBusca(nova, opcoes)
+  }
+
   const filtros = filtrosDaBusca(busca)
   const pagina = paginaDaBusca(busca)
   const parametros = parametrosDaConsulta(filtros, pagina)
@@ -113,11 +128,15 @@ export function PaginaTransacoes() {
   }, [pagina, totalDePaginas, setBusca])
 
   function mudarFiltros(mudanca: Partial<Filtros>) {
-    setBusca((atual) => buscaComFiltros(atual, mudanca), { replace: true })
+    mudarBusca((atual) => buscaComFiltros(atual, mudanca), { replace: true })
+  }
+
+  function limparFiltros() {
+    mudarBusca(buscaSemFiltros, { replace: true })
   }
 
   function mudarPagina(nova: number) {
-    setBusca((atual) => buscaComPagina(atual, nova))
+    mudarBusca((atual) => buscaComPagina(atual, nova))
     window.scrollTo({ top: 0 })
   }
 
@@ -144,9 +163,7 @@ export function PaginaTransacoes() {
           <button
             type="button"
             className={botoes.secundario}
-            onClick={() => {
-              setBusca((atual) => buscaSemFiltros(atual), { replace: true })
-            }}
+            onClick={limparFiltros}
           >
             Limpar filtros
           </button>
@@ -191,9 +208,7 @@ export function PaginaTransacoes() {
         filtros={filtros}
         ativos={ativosDoFiltro(resumo.data, filtros.ativo)}
         aoMudar={mudarFiltros}
-        aoLimpar={() => {
-          setBusca((atual) => buscaSemFiltros(atual), { replace: true })
-        }}
+        aoLimpar={limparFiltros}
       />
       {conteudo}
       {excluindo === null ? null : (

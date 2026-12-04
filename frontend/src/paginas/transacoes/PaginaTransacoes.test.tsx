@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import type {
@@ -178,6 +178,21 @@ describe('Transações', () => {
       })
     })
     expect(roteador.state.location.search).toBe('?de=2026-11-01&ate=2026-11-30')
+  })
+
+  it('não perde um filtro mudado logo antes de outro, sem render entre os dois', async () => {
+    const { roteador } = abrir()
+    await tabela()
+    // no navegador, a navegação não é imediata: o "Até" pode mudar antes de a
+    // URL do "De" chegar ao render. Num act só, as duas mudanças saem do mesmo
+    // render
+    act(() => {
+      fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-11-01' } })
+      fireEvent.change(screen.getByLabelText('Até'), { target: { value: '2026-11-30' } })
+    })
+    await waitFor(() => {
+      expect(roteador.state.location.search).toBe('?de=2026-11-01&ate=2026-11-30')
+    })
   })
 
   it('não busca um período ao contrário e avisa no campo', async () => {
