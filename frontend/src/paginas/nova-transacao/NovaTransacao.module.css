@@ -38,9 +38,12 @@
   font-size: 12px;
 }
 
-/* botão de texto, com o alvo de toque inteiro */
+/* botão de texto, com o alvo de toque inteiro; numa linha só (na edição, o
+   saldo ao lado tem o rótulo mais longo) */
 .acaoPequena {
+  flex-shrink: 0;
   min-height: var(--alvo-de-toque);
+  white-space: nowrap;
   padding: 0 var(--espaco-2);
   border: 0;
   background: transparent;

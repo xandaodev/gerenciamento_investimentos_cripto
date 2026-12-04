@@ -7,7 +7,7 @@
 // Quem decide continua sendo o backend: a venda sem saldo na data (400) e a
 // transação que quebra uma posterior (409) só ele sabe.
 import { CadastrarTransacaoBody } from '../../api/gerado/zod/criptovision.zod'
-import type { DadosDaTransacao } from '../../api/gerado/modelos'
+import type { DadosDaTransacao, TransacaoDoUsuario } from '../../api/gerado/modelos'
 import { aplicarCompra, aplicarVenda, precoMedio, valorBruto, type Posicao } from '../../calculos/posicao'
 import { Decimal } from '../../formatacao/decimal'
 import { formatarPreco, formatarQuantidade } from '../../formatacao/formatacao'
@@ -234,8 +234,9 @@ export function campoDaQuantidade(informarPor: InformarPor): 'quantidade' | 'val
 function problemaDoSaldo(ticker: string, quantidade: Decimal, saldo: Decimal): string | null {
   if (!quantidade.greaterThan(saldo)) return null
   // uma venda acima do saldo de hoje deixaria o saldo final negativo: não há
-  // data em que ela caiba
-  if (saldo.isZero()) return `Você não tem ${ticker} para vender.`
+  // data em que ela caiba. Na edição, o saldo sem a transação editada pode
+  // ser negativo (uma compra de que as vendas seguintes dependem)
+  if (!saldo.greaterThan(0)) return `Você não tem ${ticker} para vender.`
   return `Você tem só ${formatarQuantidade(saldo, CASAS_MAXIMAS)} ${ticker}.`
 }
 
@@ -331,6 +332,9 @@ export type EfeitoDaPrevia =
   | { readonly tipo: 'data-anterior'; readonly ultimaTransacaoEm: string }
   // a posição de hoje ainda não chegou (ou não pôde ser carregada)
   | { readonly tipo: 'sem-posicao' }
+  // edição: a transação já está na posição de hoje, e o efeito da mudança
+  // depende de refazer o histórico do ativo, o que só o backend faz (decisão AX)
+  | { readonly tipo: 'edicao' }
 
 export interface Previa {
   // quantidade × preço, sem a taxa: o valorTotal que a API vai mostrar
@@ -342,10 +346,11 @@ export interface Previa {
 
 // A prévia do que será gravado. Nula enquanto a quantidade ou o preço não são
 // números válidos. A posição usada é a de hoje: vale para uma transação depois
-// da última do ativo (o caso comum, inclusive sem mudar a data)
+// da última do ativo (o caso comum, inclusive sem mudar a data). Na edição, só
+// o total, a quantidade e a taxa
 export function calcularPrevia(
   campos: CamposDaTransacao,
-  contexto: { readonly atual: PosicaoAtual | null; readonly dataInicial: string },
+  contexto: { readonly atual: PosicaoAtual | null; readonly dataInicial: string; readonly edicao?: boolean },
 ): Previa | null {
   const quantidade = quantidadeDosCampos(campos)
   const preco = problemaDoValor(campos.precoUnitario) === null ? lerNumeroDigitado(campos.precoUnitario) : null
@@ -354,6 +359,7 @@ export function calcularPrevia(
   const taxa = taxaValida ? taxaDosCampos(campos) : new Decimal(0)
   const operacao = { quantidade, precoUnitario: preco, taxa }
   const base = { total: valorBruto(operacao), quantidade, taxa }
+  if (contexto.edicao === true) return { ...base, efeito: { tipo: 'edicao' } }
 
   const { atual } = contexto
   if (atual === null) return { ...base, efeito: { tipo: 'sem-posicao' } }
@@ -388,6 +394,54 @@ export function calcularPrevia(
       valorRecebido: venda.valorRecebido,
       saldoQueFica: venda.posicao.saldo,
     },
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Edição (etapa 2.9b, BUSINESS_RULES §22.7)
+
+// Os campos do formulário com uma transação registrada: os números exatos,
+// como a API os guarda, e a data no fuso do navegador, até o minuto. Sem
+// mudar a data, ela não é enviada e a transação mantém a que tinha, com os
+// segundos
+export function camposDaTransacao(transacao: TransacaoDoUsuario): CamposDaTransacao {
+  const taxa = new Decimal(transacao.taxa ?? '0')
+  return {
+    tipo: transacao.tipo === 'VENDA' ? 'VENDA' : 'COMPRA',
+    ticker: normalizarTicker(transacao.ticker ?? ''),
+    informarPor: 'quantidade',
+    quantidade: paraOCampo(new Decimal(transacao.quantidade ?? '0')),
+    valorTotal: '',
+    precoUnitario: paraOCampo(new Decimal(transacao.precoUnitario ?? '0')),
+    taxa: taxa.isZero() ? '' : paraOCampo(taxa),
+    data: transacao.data === undefined ? '' : paraOCampoDeData(new Date(transacao.data)),
+    corretora: transacao.corretora ?? '',
+  }
+}
+
+export interface SaldoDisponivel {
+  // o saldo de hoje no ativo, sem o efeito da transação editada
+  readonly saldo: Decimal
+  // se a transação editada é deste ativo (e foi descontada)
+  readonly semAEditada: boolean
+}
+
+// O saldo que uma venda pode usar: o de hoje e, na edição, sem a transação
+// editada (uma compra sai, uma venda volta). Somas de quantidades, exatas: se
+// a venda passa disso, o saldo final ficaria negativo. A transação é achada
+// pelo id entre as do ativo, então um nome que vira ticker (bitcoin → BTC)
+// também a encontra
+export function saldoDisponivel(
+  saldoDeHoje: Decimal,
+  transacoesDoAtivo: readonly TransacaoDoUsuario[] | undefined,
+  idEditada: number | null,
+): SaldoDisponivel {
+  const editada = idEditada === null ? undefined : transacoesDoAtivo?.find((transacao) => transacao.id === idEditada)
+  if (editada === undefined) return { saldo: saldoDeHoje, semAEditada: false }
+  const quantidade = new Decimal(editada.quantidade ?? '0')
+  return {
+    saldo: editada.tipo === 'VENDA' ? saldoDeHoje.plus(quantidade) : saldoDeHoje.minus(quantidade),
+    semAEditada: true,
   }
 }
 

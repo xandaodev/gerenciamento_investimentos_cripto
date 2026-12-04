@@ -22,6 +22,10 @@ if (typeof HTMLDialogElement.prototype.close !== 'function') {
   }
 }
 
+// O jsdom não rola a página: o scrollTo dele só reclama ("Not implemented").
+// A paginação das Transações volta ao topo; no teste, não faz nada
+window.scrollTo = () => undefined
+
 afterEach(() => {
   cleanup()
   localStorage.clear()

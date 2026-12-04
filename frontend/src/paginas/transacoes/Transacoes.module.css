@@ -1,0 +1,308 @@
+/* Transações (sem desenho próprio: segue o sistema do DESIGN.md e a tabela de
+   transações da tela de Ativos) */
+
+/* a confirmação depois de alterar ou excluir */
+.confirmacao {
+  margin-top: var(--espaco-4);
+  padding: var(--espaco-3);
+  border: 1px solid var(--accent-tint-border);
+  border-radius: var(--raio);
+  background: var(--accent-tint-bg);
+  font-size: 13px;
+}
+
+/* ativo, tipo, de e até numa linha; no celular, em duas colunas */
+.filtros {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto minmax(150px, 1fr) minmax(150px, 1fr) auto;
+  align-items: start;
+  gap: var(--espaco-3);
+  margin: var(--espaco-5) 0;
+}
+
+.filtros select {
+  min-width: 0;
+}
+
+/* o tipo com a altura dos campos, as três opções dividindo a largura (no
+   celular, a coluna tem metade da tela) */
+.tipos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tipos > button {
+  min-width: 0;
+  min-height: calc(var(--alvo-de-toque) - 2px);
+  padding: 0 var(--espaco-2);
+}
+
+.limpar {
+  align-self: end;
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-2);
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.limpar:hover {
+  text-decoration: underline;
+}
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--surface);
+}
+
+.cabecalhoDoCard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--espaco-2) var(--espaco-4);
+  padding: var(--espaco-4) var(--espaco-5);
+}
+
+.total {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.apoio {
+  color: var(--text-muted);
+  font-family: var(--fonte-sans);
+  font-size: 12px;
+}
+
+.rolagemDaTabela {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 1040px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tabela th,
+.tabela td {
+  padding: 12px var(--espaco-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabela thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tabela th:first-child {
+  padding-left: var(--espaco-5);
+  text-align: left;
+}
+
+.tabela th:last-child,
+.tabela td:last-child {
+  padding-right: var(--espaco-5);
+}
+
+.tabela tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.tabela tbody th {
+  font-family: var(--fonte-mono);
+  font-weight: 400;
+}
+
+.tabela td {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* data, ativo e tipo à esquerda; os números à direita */
+.tabela th:nth-child(2),
+.tabela td:nth-child(2),
+.tabela th:nth-child(3),
+.tabela td:nth-child(3) {
+  text-align: left;
+}
+
+/* colunas de texto (tipo, origem, corretora) */
+.tabela td.texto {
+  color: var(--text-muted);
+  font-family: var(--fonte-sans);
+}
+
+.tabela td.ativo {
+  font-weight: 600;
+}
+
+.tabela td.colunaDasAcoes {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.compra,
+.tabela td.compra {
+  color: var(--up);
+}
+
+.venda,
+.tabela td.venda {
+  color: var(--down);
+}
+
+.acoes {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: var(--espaco-1);
+}
+
+/* ações de texto, com o alvo de toque inteiro */
+.acao {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-2);
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--fonte-sans);
+  font-size: 13px;
+}
+
+.acao:hover {
+  text-decoration: underline;
+}
+
+.acaoDeExcluir {
+  color: var(--down);
+}
+
+.listaDoCelular {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* tipo, quantidade e data à esquerda; total e preço à direita; as ações
+   embaixo */
+.linhaDoCelular {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--espaco-3);
+  padding: 10px 14px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.linhaDoCelular .acoes {
+  grid-column: 1 / -1;
+}
+
+.ladoEsquerdo,
+.ladoDireito {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ladoDireito {
+  align-items: flex-end;
+  font-family: var(--fonte-mono);
+  text-align: right;
+}
+
+.paginacao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-5);
+  border-top: 1px solid var(--border);
+}
+
+/* a confirmação da exclusão */
+.exclusao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.resumoDaExclusao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding: var(--espaco-4);
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--surface);
+}
+
+.erroGeral {
+  padding: var(--espaco-3);
+  border: 1px solid var(--down);
+  border-radius: var(--raio);
+  color: var(--down);
+}
+
+.botoesDaExclusao {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--espaco-3);
+}
+
+.botaoDeExcluir {
+  border-color: var(--down);
+  background: var(--down);
+}
+
+/* tablet: os filtros em duas linhas */
+@media (max-width: 1024px) {
+  .filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .limpar {
+    justify-self: start;
+  }
+}
+
+/* celular: a lista em linhas */
+@media (max-width: 640px) {
+  .cabecalhoDoCard {
+    padding: var(--espaco-3) 14px;
+  }
+
+  .rolagemDaTabela {
+    display: none;
+  }
+
+  .listaDoCelular {
+    display: block;
+  }
+
+  .paginacao {
+    padding: var(--espaco-3) 14px;
+  }
+
+  .botoesDaExclusao > button {
+    flex: 1;
+  }
+}

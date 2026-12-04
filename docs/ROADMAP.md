@@ -179,7 +179,7 @@ Porta, URL e formato dos endpoints atuais não mudam, porque o projeto Carteira 
 - [x] **2.7 — Visão geral** (`feat/front-visao-geral`): patrimônio, variação de 24h, total investido e PNL, gráfico de evolução (24H a Tudo, em BRL ou USD) com os dados em tabela, velas diárias das duas maiores posições, tabela de ativos com "sem cotação" no lugar de zero e resumo atualizado a cada minuto
 - [x] **2.8 — Ativos** (`feat/front-ativos`): lista lateral com os encerrados, detalhe com preço, velas de 15m a 1M com a linha do preço médio, oito métricas e as transações do ativo em dólar
 - [x] **2.9a — Nova transação** (`feat/front-nova-transacao`): diálogo (tela cheia no celular) com o ativo e a cotação, quantidade ou valor total, preço, taxa, data e hora com o fuso, corretora, prévia do novo preço médio ou do lucro realizado com as contas do backend, e os erros do servidor ao lado dos campos
-- [ ] **2.9b — Transações** (`feat/front-transacoes`): lista geral com filtros, edição e exclusão
+- [x] **2.9b — Transações** (`feat/front-transacoes`): lista geral paginada com filtros por ativo, tipo e período na URL, edição no formulário da Nova transação e exclusão com confirmação, com o `409` do servidor
 - [ ] **2.10 — Simulações** (`feat/front-simulacoes`), com os mesmos casos de teste no backend e no frontend
 
 Meta, Imposto de Renda, Importar, Salvar cenário e push aparecem no design, mas ficam ocultos até existirem.

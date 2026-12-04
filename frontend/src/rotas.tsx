@@ -9,6 +9,8 @@ import { PaginaEmConstrucao } from './paginas/PaginaEmConstrucao'
 import { PaginaMais } from './paginas/PaginaMais'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
 import { PaginaNovaTransacao } from './paginas/nova-transacao/PaginaNovaTransacao'
+import { PaginaEditarTransacao } from './paginas/transacoes/PaginaEditarTransacao'
+import { PaginaTransacoes } from './paginas/transacoes/PaginaTransacoes'
 import { PaginaVisaoGeral } from './paginas/visao-geral/PaginaVisaoGeral'
 import { RotaPrivada } from './sessao/RotaPrivada'
 
@@ -29,7 +31,12 @@ export const rotas: RouteObject[] = [
               { index: true, element: <PaginaVisaoGeral /> },
               { path: 'ativos', element: <PaginaAtivos /> },
               { path: 'ativos/:ticker', element: <PaginaAtivos /> },
-              { path: 'transacoes', element: <PaginaEmConstrucao titulo="Transações" etapa="2.9b" /> },
+              {
+                path: 'transacoes',
+                element: <PaginaTransacoes />,
+                // a edição abre num diálogo sobre a lista, que fica montada atrás
+                children: [{ path: ':id/editar', element: <PaginaEditarTransacao /> }],
+              },
               { path: 'transacoes/nova', element: <PaginaNovaTransacao /> },
               { path: 'simulacoes', element: <PaginaEmConstrucao titulo="Simulações" etapa="2.10" /> },
               { path: 'mais', element: <PaginaMais /> },
