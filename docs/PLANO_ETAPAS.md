@@ -296,7 +296,7 @@ Comparação e TWR (3.1), modo privacidade e Configurações (3.2), alocação (
 
 ## Decisões em aberto
 
-De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-02. De O a U, a resposta vem na etapa indicada. De AA a AN, surgiram no plano detalhado da etapa 2 e foram aceitas em 2026-12-02 (AM e AN registram as mudanças da 2.5 em relação ao combinado). AO e AP foram tomadas na 2.5, e AQ e AR na 2.6, seguindo a recomendação; o autor aceitou AQ e AR na revisão do PR, em 2026-12-03.
+De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-02. De O a U, a resposta vem na etapa indicada. De AA a AN, surgiram no plano detalhado da etapa 2 e foram aceitas em 2026-12-02 (AM e AN registram as mudanças da 2.5 em relação ao combinado). AO e AP foram tomadas na 2.5, e AQ e AR na 2.6, seguindo a recomendação; o autor aceitou AQ e AR na revisão do PR, em 2026-12-03. AS e AT foram tomadas na 2.8, seguindo a recomendação.
 
 | # | Quando | Decisão ou conflito | Recomendação | Resposta |
 |---|---|---|---|---|
@@ -344,5 +344,7 @@ De A a K, respondidas pelo autor em 2026-11-28; de V a Z e de L a N, em 2026-12-
 | **AP** | 2.5 | O `eslint-plugin-jsx-a11y` declara só o ESLint até o 9, que já está sem suporte | ESLint 10, com um `overrides` no `package.json` liberando o jsx-a11y. O código do plugin não usa nada que o 10 removeu, e o lint roda limpo. Tirar o `overrides` quando o plugin declarar o 10. Alternativa: ficar no ESLint 9, sem correções de segurança | Tomada na 2.5, segue a recomendação |
 | **AQ** | 2.6 | A resposta da sessão não traz o login, e o frontend, que recupera a sessão pelo cookie ao abrir, não saberia quem está conectado para mostrar no menu da conta | Devolver o `login` normalizado no `POST /api/v1/sessao` e na renovação: um campo novo no contrato v1, que o Carteira Geral não usa. Alternativa: ler o `sub` do JWT no front, o que prenderia o front ao formato interno do token | Aceita |
 | **AR** | 2.6 | Sair numa aba deixava as outras abas do mesmo navegador com o token de acesso na memória (até 10 minutos) e os dados na tela | Avisar as outras abas pelo `BroadcastChannel` (sem token na mensagem): sair numa aba sai em todas, e entrar numa aba faz as outras pegarem a sessão nova, inclusive de outra conta. Alternativa: cada aba descobrir sozinha na próxima renovação | Aceita |
+| **AS** | 2.8 | Em reais, as transações do ativo seriam convertidas pela PTAX de hoje, como os valores atuais | Mostrar as transações sempre em dólar (USDT), como foram registradas, com um aviso: convertê-las pela PTAX de hoje daria um valor em reais que ninguém pagou. A conversão pela PTAX da data de cada transação pode vir depois, se fizer falta | Tomada na 2.8, segue a recomendação |
+| **AT** | 2.8 | O design abre o gráfico do ativo nas velas de 4 horas | Abrir nas velas diárias (90 dias), as mesmas da Visão geral, que mostram melhor o preço contra o preço médio de quem investe a prazo. O intervalo escolhido fica na URL | Tomada na 2.8, segue a recomendação |
 
 O link do canvas no topo do `docs/design/DESIGN.md` pode ir para o repositório (confirmado pelo autor).

@@ -120,6 +120,7 @@ Ações: "Criar alerta neste preço", "Salvar cenário". Aviso: não considera t
 - Detalhe: preço, variação, ações (Simular, Criar alerta, Comprar/vender), gráfico de velas com timeframes 15m–1M e linha do preço médio.
 - Grade de métricas: quantidade, preço médio, total investido, valor atual, PNL não realizado, PNL realizado, número de transações, primeira compra.
 - Transações do ativo: data, tipo, quantidade, preço, total, origem (Binance/Manual) e **Diário** (nota da operação; indica quando veio de áudio).
+- Como ficou na etapa 2.8: o ativo aparece só pelo ticker, sem o nome; o gráfico abre nas velas diárias (decisão AT), e não nas de 4 horas; a lista lateral ganhou os ativos encerrados, com o lucro realizado; as transações têm também a taxa e a corretora, sempre em dólar (decisão AS). No celular, `/ativos` mostra a lista, e cada ativo abre o detalhe em tela própria, com o caminho de volta. "Criar alerta" e a coluna Diário ficam ocultos até a 3.5 e a 3.4.
 
 ### Nova transação — `NovaTransacao.dc.html` (celular; no desktop abre como painel/modal com o mesmo conteúdo)
 - Compra/Venda; seletor de ativo com cotação; informar por **quantidade ou valor total**; preço unitário (preenchido com a cotação, editável); taxa; **data e hora editáveis** (permite lançar compras antigas); corretora.
