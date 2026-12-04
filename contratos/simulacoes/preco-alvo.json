@@ -1,0 +1,66 @@
+{
+  "operacao": "preco-alvo",
+  "descricao": "Preço-alvo (BUSINESS_RULES §24 e §24.1): vender todo o saldo no preço-alvo. lucro = saldo × alvo − custo (exato), percentual = lucro ÷ custo × 100 e distanciaPercentual = (alvo − atual) ÷ atual × 100, com 8 casas e HALF_UP; valorAtual e ganhoSobreHoje são exatos. Sem preço atual (ativo sem cotação), os campos de hoje são nulos. Sem saldo ou com alvo que não seja positivo: erro. Backend: CarteiraService.simularPrecoAlvo (e simularVendaFutura, de GET /carteira/simulador/venda, com os quatro primeiros campos). Frontend: simularPrecoAlvo (calculos/simulacoes.ts).",
+  "casos": [
+    {
+      "nome": "alvo acima do custo dá lucro",
+      "entrada": { "saldo": "1", "custoTotal": "2000", "precoAlvo": "3000", "precoAtual": "2500" },
+      "saida": { "lucro": "1000", "percentual": "50", "valorNoAlvo": "3000", "valorAtual": "2500", "distanciaPercentual": "20", "ganhoSobreHoje": "500" }
+    },
+    {
+      "nome": "alvo abaixo do custo dá prejuízo",
+      "entrada": { "saldo": "1", "custoTotal": "2000", "precoAlvo": "1500", "precoAtual": "2500" },
+      "saida": { "lucro": "-500", "percentual": "-25", "valorNoAlvo": "1500", "valorAtual": "2500", "distanciaPercentual": "-40", "ganhoSobreHoje": "-1000" }
+    },
+    {
+      "nome": "percentuais com 8 casas",
+      "entrada": { "saldo": "3", "custoTotal": "300", "precoAlvo": "133.33", "precoAtual": "120" },
+      "saida": { "lucro": "99.99", "percentual": "33.33", "valorNoAlvo": "399.99", "valorAtual": "360", "distanciaPercentual": "11.10833333", "ganhoSobreHoje": "39.99" }
+    },
+    {
+      "nome": "atalho de +25% sobre a cotação",
+      "entrada": { "saldo": "0.0412", "custoTotal": "2523.5", "precoAlvo": "85525", "precoAtual": "68420" },
+      "saida": { "lucro": "1000.13", "percentual": "39.63265306", "valorNoAlvo": "3523.63", "valorAtual": "2818.904", "distanciaPercentual": "25", "ganhoSobreHoje": "704.726" }
+    },
+    {
+      "nome": "o percentual parte do custo exato, não do preço médio arredondado",
+      "entrada": { "saldo": "3", "custoTotal": "0.00000001", "precoAlvo": "0.00000001", "precoAtual": "0.000000009" },
+      "saida": { "lucro": "0.00000002", "percentual": "200", "valorNoAlvo": "0.00000003", "valorAtual": "0.000000027", "distanciaPercentual": "11.11111111", "ganhoSobreHoje": "0.000000003" }
+    },
+    {
+      "nome": "custo com dízima, de uma venda parcial",
+      "entrada": { "saldo": "2", "custoTotal": "66.66666666666666666666666666666667", "precoAlvo": "50", "precoAtual": "40" },
+      "saida": { "lucro": "33.33333333333333333333333333333333", "percentual": "50", "valorNoAlvo": "100", "valorAtual": "80", "distanciaPercentual": "25", "ganhoSobreHoje": "20" }
+    },
+    {
+      "nome": "sem cotação, só o resultado sobre o custo",
+      "entrada": { "saldo": "0.0412", "custoTotal": "2523.5", "precoAlvo": "100000", "precoAtual": null },
+      "saida": { "lucro": "1596.5", "percentual": "63.26530612", "valorNoAlvo": "4120", "valorAtual": null, "distanciaPercentual": null, "ganhoSobreHoje": null }
+    },
+    {
+      "nome": "o percentual arredonda a metade para longe do zero (HALF_UP)",
+      "entrada": { "saldo": "1", "custoTotal": "2", "precoAlvo": "2.0000000001", "precoAtual": "2" },
+      "saida": { "lucro": "0.0000000001", "percentual": "0.00000001", "valorNoAlvo": "2.0000000001", "valorAtual": "2", "distanciaPercentual": "0.00000001", "ganhoSobreHoje": "0.0000000001" }
+    },
+    {
+      "nome": "o mesmo arredondamento no prejuízo",
+      "entrada": { "saldo": "1", "custoTotal": "2", "precoAlvo": "1.9999999999", "precoAtual": "2" },
+      "saida": { "lucro": "-0.0000000001", "percentual": "-0.00000001", "valorNoAlvo": "1.9999999999", "valorAtual": "2", "distanciaPercentual": "-0.00000001", "ganhoSobreHoje": "-0.0000000001" }
+    },
+    {
+      "nome": "valores longos, sem arredondar o lucro",
+      "entrada": { "saldo": "12345678901234567890.123456789012345678", "custoTotal": "98765432109876543210.987654321098765432", "precoAlvo": "99999999999999999999.999999999999999999", "precoAtual": "0.000000000000000001" },
+      "saida": { "lucro": "1234567890123456788913580246791358024576.666666777666666677876543210987654322", "percentual": "1249999988609375000042.3828125", "valorNoAlvo": "1234567890123456789012345678901234567787.654321098765432109876543210987654322", "valorAtual": "12.345678901234567890123456789012345678", "distanciaPercentual": "9999999999999999999999999999999999999800", "ganhoSobreHoje": "1234567890123456789012345678901234567775.308642197530864219753086421975308644" }
+    },
+    {
+      "nome": "recusa simular sem saldo",
+      "entrada": { "saldo": "0", "custoTotal": "0", "precoAlvo": "100", "precoAtual": "50" },
+      "erro": "sem-saldo"
+    },
+    {
+      "nome": "recusa alvo zero",
+      "entrada": { "saldo": "1", "custoTotal": "2000", "precoAlvo": "0", "precoAtual": "2500" },
+      "erro": "valor-invalido"
+    }
+  ]
+}
