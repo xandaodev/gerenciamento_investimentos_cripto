@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { ErroDaApi } from '../../api/cliente-http'
 import { mensagemDoErro } from '../../api/erros'
+import { getObterAtivoQueryKey } from '../../api/gerado/criptovision'
 import type { DetalheDoAtivo } from '../../api/gerado/modelos'
 import { useDetalheDoAtivo } from '../../carteira/atualizacao'
 import { MOEDA_SEM_VELAS } from '../../carteira/carteira'
@@ -197,15 +199,18 @@ interface Propriedades {
 export function PainelDoAtivo({ ticker, naRota, intervalo, aoMudarIntervalo }: Propriedades) {
   const consulta = useDetalheDoAtivo(ticker)
   const navegar = useNavigate()
+  const clienteDeConsultas = useQueryClient()
   const ativo = consulta.data
-  const tickerDaResposta = ativo?.ticker
 
-  // o backend normaliza nomes (bitcoin → BTC): a URL passa a ser a do ticker
+  // o backend normaliza nomes (bitcoin → BTC): a URL passa a ser a do ticker,
+  // com o detalhe já recebido no cache dele, para o painel novo não piscar o
+  // carregamento
   useEffect(() => {
-    if (naRota && tickerDaResposta && tickerDaResposta !== ticker) {
-      void navegar(caminhoDoAtivo(tickerDaResposta, intervalo), { replace: true })
-    }
-  }, [naRota, tickerDaResposta, ticker, intervalo, navegar])
+    const doBackend = ativo?.ticker
+    if (!naRota || ativo === undefined || !doBackend || doBackend === ticker) return
+    clienteDeConsultas.setQueryData(getObterAtivoQueryKey(doBackend), ativo)
+    void navegar(caminhoDoAtivo(doBackend, intervalo), { replace: true })
+  }, [naRota, ativo, ticker, intervalo, navegar, clienteDeConsultas])
 
   if (ativo === undefined) {
     if (!consulta.isError) return <Carregando />
