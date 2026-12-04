@@ -1,0 +1,31 @@
+{
+  "operacao": "compra",
+  "descricao": "Compra no replay (BUSINESS_RULES §6 e §10): o saldo soma a quantidade, o custo soma quantidade × preço + taxa, sem arredondar, e o preço médio é custo ÷ saldo com 18 casas e HALF_UP (nulo sem saldo). Backend: CarteiraService.processarTransacao. Frontend: aplicarCompra e precoMedio (calculos/posicao.ts), na prévia da Nova transação.",
+  "casos": [
+    {
+      "nome": "soma a quantidade ao saldo e quantidade × preço + taxa ao custo",
+      "entrada": { "saldo": "0.0412", "custoTotal": "2523.5", "quantidade": "0.0073", "precoUnitario": "68420", "taxa": "0.68" },
+      "saida": { "saldo": "0.0485", "custoTotal": "3023.646", "precoMedio": "62343.216494845360824742" }
+    },
+    {
+      "nome": "parte do zero na primeira compra",
+      "entrada": { "saldo": "0", "custoTotal": "0", "quantidade": "0.000000000000000001", "precoUnitario": "68420.123456789012345678", "taxa": "0" },
+      "saida": { "saldo": "0.000000000000000001", "custoTotal": "0.000000000000068420123456789012345678", "precoMedio": "68420.123456789012345678" }
+    },
+    {
+      "nome": "não arredonda o custo, mesmo passando de 34 dígitos",
+      "entrada": { "saldo": "12345678901234567890.123456789012345678", "custoTotal": "98765432109876543210.987654321098765432", "quantidade": "0.123456789012345678", "precoUnitario": "99999999999999999999.999999999999999999", "taxa": "0.000000000000000001" },
+      "saida": { "saldo": "12345678901234567890.246913578024691356", "custoTotal": "111111111011111111010.987654321098765432876543210987654322", "precoMedio": "9.000000072900000656" }
+    },
+    {
+      "nome": "o preço médio arredonda a metade para cima (HALF_UP, não HALF_EVEN)",
+      "entrada": { "saldo": "0", "custoTotal": "0", "quantidade": "2", "precoUnitario": "0.000000000000000002", "taxa": "0.000000000000000001" },
+      "saida": { "saldo": "2", "custoTotal": "0.000000000000000005", "precoMedio": "0.000000000000000003" }
+    },
+    {
+      "nome": "a taxa entra no custo sem mudar o saldo",
+      "entrada": { "saldo": "1", "custoTotal": "100", "quantidade": "1", "precoUnitario": "200", "taxa": "3" },
+      "saida": { "saldo": "2", "custoTotal": "303", "precoMedio": "151.5" }
+    }
+  ]
+}

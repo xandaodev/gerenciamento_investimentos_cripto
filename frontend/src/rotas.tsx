@@ -5,10 +5,10 @@ import { PaginaAtivos } from './paginas/ativos/PaginaAtivos'
 import { PaginaDeCadastro } from './paginas/acesso/PaginaDeCadastro'
 import { PaginaDeEntrar } from './paginas/acesso/PaginaDeEntrar'
 import { PaginaDeErro } from './paginas/PaginaDeErro'
-import { PaginaEmConstrucao } from './paginas/PaginaEmConstrucao'
 import { PaginaMais } from './paginas/PaginaMais'
 import { PaginaNaoEncontrada } from './paginas/PaginaNaoEncontrada'
 import { PaginaNovaTransacao } from './paginas/nova-transacao/PaginaNovaTransacao'
+import { PaginaSimulacoes } from './paginas/simulacoes/PaginaSimulacoes'
 import { PaginaEditarTransacao } from './paginas/transacoes/PaginaEditarTransacao'
 import { PaginaTransacoes } from './paginas/transacoes/PaginaTransacoes'
 import { PaginaVisaoGeral } from './paginas/visao-geral/PaginaVisaoGeral'
@@ -38,7 +38,7 @@ export const rotas: RouteObject[] = [
                 children: [{ path: ':id/editar', element: <PaginaEditarTransacao /> }],
               },
               { path: 'transacoes/nova', element: <PaginaNovaTransacao /> },
-              { path: 'simulacoes', element: <PaginaEmConstrucao titulo="Simulações" etapa="2.10" /> },
+              { path: 'simulacoes', element: <PaginaSimulacoes /> },
               { path: 'mais', element: <PaginaMais /> },
             ],
           },

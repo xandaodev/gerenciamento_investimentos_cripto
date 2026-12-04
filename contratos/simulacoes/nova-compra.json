@@ -1,0 +1,46 @@
+{
+  "operacao": "nova-compra",
+  "descricao": "Nova compra (simulação de DCA, BUSINESS_RULES §23): quantidade = aporte ÷ preço e novo preço médio = (custo + aporte) ÷ (saldo + quantidade), com 34 dígitos e HALF_UP; quantidade, novo saldo e novo preço médio devolvidos com 18 casas e os percentuais com 8, todos HALF_UP. Sem posição, pmAtual e diferencaPM são nulos. Aporte ou preço que não seja positivo: erro. Backend: CarteiraService.simularDCA (GET /carteira/simulador/dca). Frontend: simularNovaCompra (calculos/simulacoes.ts).",
+  "casos": [
+    {
+      "nome": "compra abaixo do preço médio baixa o médio",
+      "entrada": { "saldo": "2", "custoTotal": "6000", "aporte": "3000", "preco": "1500" },
+      "saida": { "qtdComprada": "2", "saldoAtual": "2", "novoSaldoTotal": "4", "pmAtual": "3000", "novoPM": "2250", "diferencaPM": "-25", "valorizacaoNecessaria": "50" }
+    },
+    {
+      "nome": "compra acima do preço médio sobe o médio",
+      "entrada": { "saldo": "1", "custoTotal": "100", "aporte": "300", "preco": "200" },
+      "saida": { "qtdComprada": "1.5", "saldoAtual": "1", "novoSaldoTotal": "2.5", "pmAtual": "100", "novoPM": "160", "diferencaPM": "60", "valorizacaoNecessaria": "-20" }
+    },
+    {
+      "nome": "mantém a precisão numa moeda de preço muito baixo",
+      "entrada": { "saldo": "1000000", "custoTotal": "1.2345", "aporte": "10", "preco": "0.000001" },
+      "saida": { "qtdComprada": "10000000", "saldoAtual": "1000000", "novoSaldoTotal": "11000000", "pmAtual": "0.0000012345", "novoPM": "0.000001021318181818", "diferencaPM": "-17.26867705", "valorizacaoNecessaria": "2.13181818" }
+    },
+    {
+      "nome": "aporte com dízima, na cotação",
+      "entrada": { "saldo": "0.0412", "custoTotal": "2523.5", "aporte": "500", "preco": "68420" },
+      "saida": { "qtdComprada": "0.007307804735457469", "saldoAtual": "0.0412", "novoSaldoTotal": "0.048507804735457469", "pmAtual": "61250", "novoPM": "62330.175865285648515293", "diferencaPM": "1.76355243", "valorizacaoNecessaria": "-8.90064913" }
+    },
+    {
+      "nome": "primeira compra, sem posição",
+      "entrada": { "saldo": "0", "custoTotal": "0", "aporte": "100", "preco": "50" },
+      "saida": { "qtdComprada": "2", "saldoAtual": "0", "novoSaldoTotal": "2", "pmAtual": null, "novoPM": "50", "diferencaPM": null, "valorizacaoNecessaria": "0" }
+    },
+    {
+      "nome": "valores longos: as somas são exatas antes da divisão",
+      "entrada": { "saldo": "12345678901234567890.123456789012345678", "custoTotal": "98765432109876543210.987654321098765432", "aporte": "1000.5", "preco": "0.000000000000000003" },
+      "saida": { "qtdComprada": "333500000000000000000", "saldoAtual": "12345678901234567890.123456789012345678", "novoSaldoTotal": "345845678901234567890.123456789012345678", "pmAtual": "8.000000072900000663", "novoPM": "0.285576597121751636", "diferencaPM": "-96.43029257", "valorizacaoNecessaria": "9519219904058387767.13939548" }
+    },
+    {
+      "nome": "recusa aporte zero",
+      "entrada": { "saldo": "1", "custoTotal": "100", "aporte": "0", "preco": "200" },
+      "erro": "valor-invalido"
+    },
+    {
+      "nome": "recusa preço zero",
+      "entrada": { "saldo": "1", "custoTotal": "100", "aporte": "300", "preco": "0" },
+      "erro": "valor-invalido"
+    }
+  ]
+}

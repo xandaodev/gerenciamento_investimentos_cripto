@@ -333,22 +333,62 @@ public class CarteiraService {
 
     // METODOS DTO
 
-    // resultado de vender todo o saldo no preço-alvo. Sem saldo, não há o que vender
+    // resultado de vender todo o saldo no preço-alvo. Sem saldo, não há o que vender.
+    // É a mesma conta do preço-alvo da tela de Simulações, que traz também a
+    // distância para o preço de hoje
     public SimulacaoVendaDTO simularVendaFutura(
         Moeda moeda,
         BigDecimal precoAlvo,
         BigDecimal precoAtualMercado
     ) {
+        SimulacaoPrecoAlvo simulacao = simularPrecoAlvo(moeda, precoAlvo, precoAtualMercado);
+
+        return new SimulacaoVendaDTO(
+            simulacao.lucro(),
+            simulacao.percentual(),
+            simulacao.valorNoAlvo(),
+            simulacao.valorAtual()
+        );
+    }
+
+    /**
+     * Preço-alvo (2.10, BUSINESS_RULES §24.1): o resultado de vender todo o saldo no
+     * preço-alvo, sobre o custo exato da posição (e não sobre o preço médio arredondado),
+     * e a distância para o preço de hoje. Função pura: o frontend repete a conta com
+     * decimal.js, e os casos de {@code contratos/simulacoes/preco-alvo.json} conferem os
+     * dois. Sem preço atual (ativo sem cotação), os campos de hoje vêm nulos.
+     *
+     * @throws SemSaldoParaSimularException sem saldo: não há o que vender
+     * @throws IllegalArgumentException     com preço-alvo nulo, zero ou negativo
+     */
+    public SimulacaoPrecoAlvo simularPrecoAlvo(
+        Moeda moeda,
+        BigDecimal precoAlvo,
+        BigDecimal precoAtual
+    ) {
         exigirSaldo(moeda);
         exigirPositivo(precoAlvo, "O preço-alvo");
 
-        BigDecimal lucroSimulado = calcularLucroPotencial(moeda, precoAlvo);
+        BigDecimal valorNoAlvo = moeda.getSaldo().multiply(precoAlvo);
+        BigDecimal lucro = valorNoAlvo.subtract(moeda.getCustoTotal());
 
-        return new SimulacaoVendaDTO(
-            lucroSimulado,
-            percentual(lucroSimulado, moeda.getCustoTotal()),
-            moeda.getSaldo().multiply(precoAlvo),
-            moeda.getSaldo().multiply(precoAtualMercado)
+        BigDecimal valorAtual = precoAtual == null
+            ? null
+            : moeda.getSaldo().multiply(precoAtual);
+
+        // a distância é sobre o preço de hoje: sem ele (ou com um preço que não seja
+        // positivo, que a cotação nunca dá), não há base para o percentual
+        BigDecimal distanciaPercentual = precoAtual == null || precoAtual.signum() <= 0
+            ? null
+            : percentual(precoAlvo.subtract(precoAtual), precoAtual);
+
+        return new SimulacaoPrecoAlvo(
+            lucro,
+            percentual(lucro, moeda.getCustoTotal()),
+            valorNoAlvo,
+            valorAtual,
+            distanciaPercentual,
+            valorAtual == null ? null : valorNoAlvo.subtract(valorAtual)
         );
     }
 

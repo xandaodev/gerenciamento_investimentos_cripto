@@ -1,0 +1,41 @@
+{
+  "operacao": "venda",
+  "descricao": "Venda no replay (BUSINESS_RULES §8 e §21): o custo que fica é custo × saldo que fica ÷ saldo, com 34 dígitos e HALF_UP (a venda de tudo zera o custo), e o lucro realizado é (quantidade × preço − taxa) − custo da parte vendida. Quantidade acima do saldo: erro. Backend: CarteiraService.processarTransacao. Frontend: aplicarVenda (calculos/posicao.ts), na prévia da Nova transação e na venda parcial das Simulações (sem taxa).",
+  "casos": [
+    {
+      "nome": "mantém o preço médio e tira o lucro do valor líquido",
+      "entrada": { "saldo": "3", "custoTotal": "100", "quantidade": "1", "precoUnitario": "50", "taxa": "0.1" },
+      "saida": { "saldo": "2", "custoTotal": "66.66666666666666666666666666666667", "precoMedio": "33.333333333333333333", "lucroRealizado": "16.56666666666666666666666666666667" }
+    },
+    {
+      "nome": "zera o custo na venda de tudo",
+      "entrada": { "saldo": "0.0412", "custoTotal": "2523.5", "quantidade": "0.0412", "precoUnitario": "68420", "taxa": "1.5" },
+      "saida": { "saldo": "0", "custoTotal": "0", "precoMedio": null, "lucroRealizado": "293.904" }
+    },
+    {
+      "nome": "multiplica sem arredondar antes da divisão de 34 dígitos",
+      "entrada": { "saldo": "12345678901234567890.123456789012345678", "custoTotal": "98765432109876543210.987654321098765432", "quantidade": "0.123456789012345678", "precoUnitario": "70000.5", "taxa": "0.25" },
+      "saida": { "saldo": "12345678901234567890", "custoTotal": "98765432109876543210", "precoMedio": "8.000000072900000663", "lucroRealizado": "8640.799304937604867407" }
+    },
+    {
+      "nome": "venda parcial de 25% na cotação, sem taxa (Simulações)",
+      "entrada": { "saldo": "0.0412", "custoTotal": "2523.5", "quantidade": "0.0103", "precoUnitario": "68420", "taxa": "0" },
+      "saida": { "saldo": "0.0309", "custoTotal": "1892.625", "precoMedio": "61250", "lucroRealizado": "73.851" }
+    },
+    {
+      "nome": "venda com prejuízo",
+      "entrada": { "saldo": "2", "custoTotal": "6000", "quantidade": "0.5", "precoUnitario": "2000", "taxa": "0" },
+      "saida": { "saldo": "1.5", "custoTotal": "4500", "precoMedio": "3000", "lucroRealizado": "-500" }
+    },
+    {
+      "nome": "recusa vender mais do que o saldo",
+      "entrada": { "saldo": "0.5", "custoTotal": "100", "quantidade": "0.500000000000000001", "precoUnitario": "1", "taxa": "0" },
+      "erro": "saldo-insuficiente"
+    },
+    {
+      "nome": "recusa vender sem posição",
+      "entrada": { "saldo": "0", "custoTotal": "0", "quantidade": "1", "precoUnitario": "1", "taxa": "0" },
+      "erro": "saldo-insuficiente"
+    }
+  ]
+}

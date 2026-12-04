@@ -1187,6 +1187,45 @@ O histórico inteiro do usuário, pelo `GET /api/v1/transacoes`, com a edição 
 * **Excluir:** pede confirmação num diálogo com a transação (tipo, quantidade, ativo, data, total e preço) e o aviso de que o histórico do ativo é refeito sem ela e que não dá para desfazer. Excluída, a lista é buscada de novo, com a confirmação ("Compra de BTC excluída.").
 * **Erros do servidor:** a mudança que deixaria uma venda posterior sem saldo (`409`, seções 14 e 15) mostra a mensagem do servidor, com o diálogo aberto, na edição e na exclusão. Os outros erros, também com a mensagem dele.
 
+## 22.8 Simulações (tela do frontend, etapa 2.10)
+
+Três simulações sobre as posições abertas, calculadas na hora, enquanto a pessoa digita, **sem chamar a API** (decisão AA): a tela só lê o resumo v1 (`GET /api/v1/carteira/resumo`) e faz as contas com `decimal.js`. Nada aqui grava ou muda transações.
+
+* **Mesmas contas do backend (decisão F):** as simulações partem do `saldo` e do `custoTotal` **exatos** do resumo, e não do preço médio arredondado. As contas do front (`calculos/simulacoes.ts` e `calculos/posicao.ts`) e as do backend (`CarteiraService.simularDCA`, `simularPrecoAlvo` e a venda do replay) rodam os mesmos casos, em `contratos/simulacoes/*.json`: `CasosSimulacaoCompartilhadosTest` no JUnit e `casos-compartilhados.test.ts` no Vitest. Os números são texto nos dois lados e são comparados sem os zeros à direita. Uma mudança numa conta do backend quebra o teste do front até os dois voltarem a concordar.
+* **Ativos:** as posições abertas (saldo maior que zero), na ordem da Visão geral, sem o USDT, que vale sempre 1. O ativo e o modo ficam na URL (`/simulacoes?ativo=BTC&modo=nova-compra`). O "Simular" da tela do ativo usa o mesmo `?ativo=`. Sem `?ativo=`, abre a maior posição. Um ativo sem posição aberta abre a maior posição, com o aviso "Sem posição aberta em SOL". Sem nenhuma posição aberta, a tela convida a registrar uma compra.
+* **Campos:** os de cada ativo são guardados ao trocar de ativo ou de modo, enquanto a tela está aberta. Um ativo abre com o preço-alvo na cotação + 25%, a compra de US$ 500 na cotação e a venda de 25%. A cotação refeita a cada minuto não muda o que está na tela. Os números seguem a decisão AU (vírgula ou ponto decimal, até 20 dígitos inteiros e 18 casas, maiores que zero). Um campo vazio não mostra erro: o card do resultado diz o que falta.
+* **Moeda (decisão AZ):** os valores digitados e o resultado ficam em dólar (US$), como as cotações, qualquer que seja a moeda escolhida no cabeçalho. O valor em destaque do preço-alvo e da venda parcial também aparece em reais, pela PTAX de venda do boletim mais recente (a conversão da Visão geral). Sem PTAX, só em dólar.
+* **Sem cotação** (`precoAtual` nulo, nunca zero): o preço-alvo e o preço da compra abrem vazios, para a pessoa digitar, e os valores "de hoje" mostram "sem cotação". A venda parcial precisa da cotação e diz isso. Com a cotação de fallback (`cotacaoDesatualizada`), a tela avisa a hora dela.
+* **Aviso:** a simulação não considera taxas da corretora nem impostos. "Criar alerta neste preço", "Salvar cenário" e o valor que entra no IR do mês ficam ocultos até as etapas deles (decisão I).
+
+### Preço-alvo
+
+O resultado de vender todo o saldo num preço (seção 24.1). Atalhos sobre a cotação de hoje: −20%, −10%, +10%, +25%, +50% e +100%, com o preço exato (cotação × (100 + atalho) ÷ 100, arredondado em 18 casas com `HALF_UP` só quando passa delas). Mostra:
+
+* o resultado sobre o custo (`saldo × alvo − custoTotal`), em dólar e em reais, com o percentual sobre o custo;
+* a posição hoje e no alvo, a distância do alvo para o preço de hoje e o ganho ou a perda em relação a hoje;
+* uma régua com o preço médio, o de hoje e o alvo, nas posições proporcionais aos valores. A régua é só desenho: os valores estão no texto, e o leitor de tela lê a descrição dela.
+
+### Nova compra
+
+O simulador de DCA (seção 23): comprar um valor em dólar a um preço, que abre com a cotação e pode ser mudado (para simular uma ordem limite). Mostra:
+
+* o novo preço médio, com a variação sobre o atual ("sobe 1,76% (era US$ 61.250,00)"). Em verde quando cai e em vermelho quando sobe, como no design;
+* a quantidade comprada e a nova quantidade total;
+* o total investido: o custo da posição mais o aporte, exato;
+* a distância do preço da compra até o novo médio ("Do preço da compra ao novo médio", a `valorizacaoNecessaria` da seção 23), no lugar do "PNL logo após a compra" do design (decisão AY);
+* a régua com o médio atual, o novo médio e o preço da compra.
+
+### Venda parcial
+
+Vender uma fatia da posição (de 5% a 100%, de 5 em 5) na cotação de hoje, sem taxa. A quantidade é `saldo × fatia ÷ 100`, **cortada para baixo** nas 18 casas, como a quantidade tirada do valor total na Nova transação (decisão AW): nunca passa da fatia, e 100% é o saldo exato. A conta é a venda do replay (seções 8 e 10, a mesma da prévia da Nova transação). Mostra:
+
+* o lucro realizado (valor recebido − custo da parte vendida), em dólar e em reais;
+* o valor recebido, o custo da parte vendida e o que fica na posição;
+* o preço médio que fica. Ele não muda numa venda parcial, e não existe quando se vende tudo.
+
+Uma posição com tão poucas casas que a fatia, cortada, dá zero mostra que a posição é pequena demais para aquela fatia.
+
 ---
 
 ## 23. Simulação de DCA
@@ -1272,6 +1311,8 @@ valorização necessária = 0
 
 O cálculo usa `BigDecimal` e parte do custo exato da posição. As divisões usam 34 dígitos significativos. A quantidade, o novo saldo e o novo preço médio são devolvidos com 18 casas, e os percentuais com 8 casas, todos com `HALF_UP`. A diferença do preço médio é calculada sobre o preço médio exato, e não sobre o valor arredondado para exibição.
 
+A "Nova compra" da tela de Simulações (seção 22.8) faz a mesma conta no front, e os casos de `contratos/simulacoes/nova-compra.json` conferem as duas.
+
 ---
 
 ## 24. Simulação de venda futura
@@ -1327,9 +1368,23 @@ O cálculo usa `BigDecimal` e o custo exato da posição. O lucro e os valores t
 
 ### Limitação atual
 
-A simulação considera a venda de todo o saldo.
+O endpoint considera a venda de todo o saldo e não recebe uma quantidade parcial. A venda de uma parte da posição é simulada na tela de Simulações (seção 22.8), com a conta da venda do replay.
 
-Ainda não é possível informar uma quantidade parcial para a simulação.
+## 24.1 Preço-alvo como função pura
+
+Desde a etapa 2.10, a conta da seção 24 é `CarteiraService.simularPrecoAlvo(moeda, precoAlvo, precoAtual)`, sem consultar a Binance nem o banco: recebe a posição já reconstruída e o preço de hoje, que pode ser nulo. O `GET /carteira/simulador/venda` passou a usá-la, com a mesma resposta de antes. A tela de Simulações tem a mesma função no front, e os casos compartilhados (seção 22.8) conferem as duas.
+
+Além dos quatro valores da seção 24, ela calcula:
+
+```text
+distância do preço de hoje =
+((preço-alvo − preço atual) ÷ preço atual) × 100
+
+ganho ou perda em relação a hoje =
+valor no preço-alvo − valor atual
+```
+
+A distância tem 8 casas com `HALF_UP`, e o ganho é exato. Sem preço atual, o valor atual, a distância e o ganho são nulos, e o lucro e o percentual sobre o custo continuam calculados. Sem saldo, a função recusa (`SemSaldoParaSimularException`), e um preço-alvo que não seja positivo também (`IllegalArgumentException`): a validação do endpoint já barra esse caso antes, com `400`.
 
 ---
 

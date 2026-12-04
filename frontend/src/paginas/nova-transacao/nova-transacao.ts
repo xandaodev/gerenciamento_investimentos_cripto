@@ -11,7 +11,18 @@ import type { DadosDaTransacao, TransacaoDoUsuario } from '../../api/gerado/mode
 import { aplicarCompra, aplicarVenda, precoMedio, valorBruto, type Posicao } from '../../calculos/posicao'
 import { Decimal } from '../../formatacao/decimal'
 import { formatarPreco, formatarQuantidade } from '../../formatacao/formatacao'
-import { digitosDe, lerNumeroDigitado, paraAApi, paraOCampo, problemaDoNumero } from '../../formularios/numero-digitado'
+import {
+  CASAS_MAXIMAS,
+  digitosDe,
+  DIGITOS_INTEIROS_MAXIMOS,
+  lerNumeroDigitado,
+  paraAApi,
+  paraOCampo,
+  problemaDoValor,
+} from '../../formularios/numero-digitado'
+
+// a Prévia e o formulário mostram as quantidades com as casas da coluna
+export { CASAS_MAXIMAS }
 
 export type TipoDaTransacao = 'COMPRA' | 'VENDA'
 export type InformarPor = 'quantidade' | 'total'
@@ -32,9 +43,6 @@ export interface CamposDaTransacao {
 
 export type CampoDaTransacao = keyof CamposDaTransacao
 
-// Limites do backend (@Digits integer = 20, fraction = 18 e o DECIMAL(38, 18))
-export const CASAS_MAXIMAS = 18
-const DIGITOS_INTEIROS_MAXIMOS = 20
 const TICKER_MAXIMO = 20
 const CORRETORA_MAXIMA = 60
 const TICKER = /^[A-Z0-9]+$/
@@ -118,35 +126,12 @@ function problemaDaData(valor: string, agora: Date): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// Números
-
-interface OpcoesDoNumero {
-  // a taxa pode ser zero; quantidade, preço e total não
-  readonly podeSerZero?: boolean
-  readonly casas?: number
-  readonly inteiros?: number
-}
+// Números (a leitura e os limites ficam em formularios/numero-digitado.ts)
 
 // O valor total não vai para a API (só a quantidade tirada dele), e o
 // equivalente exato de quantidade × preço tem até 18 + 18 casas e 20 + 20
 // dígitos inteiros: trocar de modo nunca pode ser recusado nem arredondado
 const LIMITES_DO_TOTAL = { casas: 2 * CASAS_MAXIMAS, inteiros: 2 * DIGITOS_INTEIROS_MAXIMOS } as const
-
-function problemaDoValor(
-  texto: string,
-  { podeSerZero = false, casas: casasMaximas = CASAS_MAXIMAS, inteiros: inteirosMaximos = DIGITOS_INTEIROS_MAXIMOS }: OpcoesDoNumero = {},
-): string | null {
-  const problema = problemaDoNumero(texto)
-  if (problema !== null) return problema
-  const valor = lerNumeroDigitado(texto) ?? new Decimal(0)
-  if (!podeSerZero && !valor.greaterThan(0)) return 'Digite um valor maior que zero.'
-  const { inteiros, casas } = digitosDe(valor)
-  if (casas > casasMaximas) return `Use no máximo ${String(casasMaximas)} casas decimais.`
-  if (inteiros > inteirosMaximos) {
-    return `Use no máximo ${String(inteirosMaximos)} dígitos antes da vírgula.`
-  }
-  return null
-}
 
 // Divisão com folga e para baixo: a quantidade truncada nunca passa do valor
 // que a pessoa digitou (nem do saldo, numa venda de tudo pelo valor)
