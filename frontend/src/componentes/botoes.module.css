@@ -1,7 +1,8 @@
 /* Botões (DESIGN.md §4). Servem em <button> e em <a>: um link que parece
    botão continua sendo link para o leitor de tela */
 .primario,
-.secundario {
+.secundario,
+.destaque {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -33,6 +34,19 @@
 
 .secundario:hover {
   border-color: var(--text-subtle);
+}
+
+/* ação em destaque que não é a principal (Simular, no ativo): o tom de
+   accent-tint dos cards de destaque */
+.destaque {
+  border: 1px solid var(--accent-tint-border);
+  background: var(--accent-tint-bg);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.destaque:hover {
+  border-color: var(--accent);
 }
 
 /* botão só com ícone: sempre com aria-label */

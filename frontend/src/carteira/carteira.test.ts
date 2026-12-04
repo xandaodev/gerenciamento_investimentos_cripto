@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PosicaoDaCarteira } from '../../api/gerado/modelos'
+import type { PosicaoDaCarteira } from '../api/gerado/modelos'
 import {
   alocacaoPercentual,
   carteiraVazia,

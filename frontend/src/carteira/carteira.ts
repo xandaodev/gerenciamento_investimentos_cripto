@@ -1,12 +1,13 @@
-// Cálculos da Visão geral sobre o resumo da API, sem React. Nenhum cálculo
+// Cálculos das telas da carteira (Visão geral e Ativos) sobre o resumo da API,
+// sem React. Nenhum cálculo
 // financeiro novo: só somas, ordem e proporções dos valores que o backend já
 // calculou, em Decimal. O number só aparece nos pontos dos gráficos, que o
 // canvas precisa para desenhar.
-import type { PontoDoPatrimonio, PosicaoDaCarteira, ResumoDaCarteira, Vela } from '../../api/gerado/modelos'
-import { Decimal } from '../../formatacao/decimal'
-import { emOrdemCrescente, tempoEmUtc, tempoNoFusoLocal } from '../../graficos/eixo-do-tempo'
-import type { PontoDaArea } from '../../graficos/GraficoDeArea'
-import type { VelaDoGrafico } from '../../graficos/GraficoDeVelas'
+import type { PontoDoPatrimonio, PosicaoDaCarteira, ResumoDaCarteira, Vela } from '../api/gerado/modelos'
+import { Decimal } from '../formatacao/decimal'
+import { emOrdemCrescente, tempoEmUtc, tempoNoFusoLocal } from '../graficos/eixo-do-tempo'
+import type { PontoDaArea } from '../graficos/GraficoDeArea'
+import type { VelaDoGrafico } from '../graficos/GraficoDeVelas'
 
 // o USDT é a moeda de referência: não tem par nem velas (a API responde 400)
 export const MOEDA_SEM_VELAS = 'USDT'
@@ -87,11 +88,13 @@ function velaCompleta(vela: Vela): vela is Vela & VelaCompleta {
   )
 }
 
-// Velas diárias do gráfico, no dia UTC da Binance (decisão AK), sem deslocar
-export function velasDoGrafico(velas: readonly Vela[]): VelaDoGrafico[] {
+// Velas do gráfico. As de um dia ou mais (1d, 1w, 1M) ficam no dia UTC da
+// Binance (decisão AK), sem deslocar; as de horas e minutos, no fuso de quem vê
+export function velasDoGrafico(velas: readonly Vela[], noFusoLocal = false): VelaDoGrafico[] {
+  const tempo = noFusoLocal ? tempoNoFusoLocal : tempoEmUtc
   return emOrdemCrescente(
     velas.filter(velaCompleta).map((vela) => ({
-      time: tempoEmUtc(vela.abertaEm),
+      time: tempo(vela.abertaEm),
       open: new Decimal(vela.abertura).toNumber(),
       high: new Decimal(vela.maxima).toNumber(),
       low: new Decimal(vela.minima).toNumber(),

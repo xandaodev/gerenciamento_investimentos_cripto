@@ -2,7 +2,7 @@ import type { ResumoDaCarteira } from '../../api/gerado/modelos'
 import { classeDaTendencia } from '../../componentes/tendencia'
 import { formatarPorcentagem } from '../../formatacao/formatacao'
 import { ValorEmMoeda } from '../../moeda/ValorEmMoeda'
-import { custoDasPosicoes } from './carteira'
+import { custoDasPosicoes } from '../../carteira/carteira'
 import estilos from './VisaoGeral.module.css'
 
 const ZERO = '0'

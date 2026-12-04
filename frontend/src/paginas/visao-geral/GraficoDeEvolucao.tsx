@@ -12,7 +12,7 @@ import { formatarDataEHora, formatarDiaDoInstante } from '../../formatacao/tempo
 import { DadosDoGrafico } from '../../graficos/DadosDoGrafico'
 import { GraficoDeArea } from '../../graficos/GraficoDeArea'
 import { useMoeda } from '../../moeda/moeda'
-import { extremos, serieDoPatrimonio } from './carteira'
+import { extremos, serieDoPatrimonio } from '../../carteira/carteira'
 import estilos from './VisaoGeral.module.css'
 
 const PERIODOS: readonly { valor: ObterEvolucaoPeriodo; rotulo: string; descricao: string }[] = [

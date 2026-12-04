@@ -1,7 +1,6 @@
 import { Link } from 'react-router'
 
 import { mensagemDoErro } from '../../api/erros'
-import { useObterResumo } from '../../api/gerado/criptovision'
 import type { ResumoDaCarteira } from '../../api/gerado/modelos'
 import botoes from '../../componentes/botoes.module.css'
 import { CaixaDeAviso } from '../../componentes/CaixaDeAviso'
@@ -10,17 +9,13 @@ import { EstadoDeErro } from '../../componentes/EstadoDeErro'
 import { EstadoVazio } from '../../componentes/EstadoVazio'
 import { formatarHorario } from '../../formatacao/tempo'
 import paginas from '../Pagina.module.css'
-import { carteiraVazia, maioresPosicoes } from './carteira'
+import { useResumo } from '../../carteira/atualizacao'
+import { carteiraVazia, maioresPosicoes } from '../../carteira/carteira'
 import { GraficoDeEvolucao } from './GraficoDeEvolucao'
 import { MetricasDoPatrimonio } from './MetricasDoPatrimonio'
 import { MiniVelas } from './MiniVelas'
 import { TabelaDeAtivos } from './TabelaDeAtivos'
 import estilos from './VisaoGeral.module.css'
-
-// O resumo é refeito a cada minuto com a aba visível: é o TTL do cache de
-// cotações do backend (cotacoes.cache.ttl). Com a aba escondida, o TanStack
-// Query para de buscar (refetchIntervalInBackground é falso por padrão)
-export const INTERVALO_DO_RESUMO_MS = 60_000
 
 function juntar(tickers: readonly string[]): string {
   return tickers.join(', ')
@@ -115,7 +110,7 @@ function Conteudo({ resumo }: { resumo: ResumoDaCarteira }) {
 // posições em velas e a tabela de ativos. Valores da API em USDT, mostrados na
 // moeda escolhida no cabeçalho.
 export function PaginaVisaoGeral() {
-  const consulta = useObterResumo({ query: { refetchInterval: INTERVALO_DO_RESUMO_MS } })
+  const consulta = useResumo()
 
   const resumo = consulta.data
 
