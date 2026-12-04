@@ -4,8 +4,13 @@ import { useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-f
 
 import { ErroDaApi } from '../../api/cliente-http'
 import { mensagemDoErro } from '../../api/erros'
-import { useCadastrarTransacao, useObterAtivo, useObterCotacao } from '../../api/gerado/criptovision'
-import type { CotacaoDoAtivo, DetalheDoAtivo } from '../../api/gerado/modelos'
+import {
+  useAlterarTransacao,
+  useCadastrarTransacao,
+  useObterAtivo,
+  useObterCotacao,
+} from '../../api/gerado/criptovision'
+import type { CotacaoDoAtivo, DetalheDoAtivo, TransacaoDoUsuario } from '../../api/gerado/modelos'
 import { posicaoDe, SEM_POSICAO } from '../../calculos/posicao'
 import { useResumo } from '../../carteira/atualizacao'
 import botoes from '../../componentes/botoes.module.css'
@@ -21,10 +26,12 @@ import {
   calcularPrevia,
   avisoDoPreco,
   campoDaQuantidade,
+  camposDaTransacao,
   CASAS_MAXIMAS,
   equivalenteNoOutroModo,
   normalizarTicker,
   paraOCampoDeData,
+  saldoDisponivel,
   tickerValido,
   validarTransacao,
   type CampoDaTransacao,
@@ -50,10 +57,31 @@ const MODOS = [
   { valor: 'total', rotulo: 'Valor total' },
 ] as const satisfies readonly { valor: InformarPor; rotulo: string }[]
 
+// Nova transação (2.9a), com o ativo de /transacoes/nova?ativo=BTC (vazio sem
+// o parâmetro), ou a edição de uma registrada (2.9b)
+export type ModoDoFormulario =
+  | { readonly tipo: 'nova'; readonly tickerInicial: string }
+  | { readonly tipo: 'edicao'; readonly transacao: TransacaoDoUsuario }
+
 interface Propriedades {
-  // o ativo de /transacoes/nova?ativo=BTC (vazio sem o parâmetro)
-  readonly tickerInicial: string
+  readonly modo: ModoDoFormulario
+  // chamado depois de gravar, com o tipo e o ticker gravados
   readonly aoRegistrar: (registrada: TransacaoRegistrada) => void
+}
+
+function camposIniciais(modo: ModoDoFormulario): CamposDaTransacao {
+  if (modo.tipo === 'edicao') return camposDaTransacao(modo.transacao)
+  return {
+    tipo: 'COMPRA',
+    ticker: normalizarTicker(modo.tickerInicial),
+    informarPor: 'quantidade',
+    quantidade: '',
+    valorTotal: '',
+    precoUnitario: '',
+    taxa: '',
+    data: paraOCampoDeData(new Date()),
+    corretora: '',
+  }
 }
 
 function naoEncontrado(erro: unknown): boolean {
@@ -84,6 +112,12 @@ function textoDaCotacao(cotacao: CotacaoDoAtivo): string {
   return `Cotação: ${preco}${variacao}${anterior}`
 }
 
+function textoDoBotao(edicao: boolean, tipo: TipoDaTransacao, enviando: boolean): string {
+  if (edicao) return enviando ? 'Salvando…' : 'Salvar alteração'
+  if (enviando) return 'Registrando…'
+  return tipo === 'VENDA' ? 'Registrar venda' : 'Registrar compra'
+}
+
 function errosDoFormulario(erros: Partial<Record<CampoDaTransacao, string>>): FieldErrors<CamposDaTransacao> {
   return Object.fromEntries(
     Object.entries(erros).map(([campo, mensagem]) => [campo, { type: 'validate', message: mensagem }]),
@@ -93,22 +127,17 @@ function errosDoFormulario(erros: Partial<Record<CampoDaTransacao, string>>): Fi
 // O formulário da Nova transação (DESIGN.md, NovaTransacao.dc.html): tipo,
 // ativo com a cotação, quantidade ou valor total, preço (preenchido com a
 // cotação e editável), taxa, data e hora, corretora e a prévia. Os valores são
-// em dólar (USDT), a moeda em que a transação é registrada.
-export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedades) {
+// em dólar (USDT), a moeda em que a transação é registrada. Na edição (2.9b),
+// abre com os valores da transação, e o PUT substitui todos eles
+export function FormularioDaTransacao({ modo, aoRegistrar }: Propriedades) {
   const clienteDeConsultas = useQueryClient()
   const idDaListaDeAtivos = useId()
-  const [dataInicial] = useState(() => paraOCampoDeData(new Date()))
-  const [valoresIniciais] = useState<CamposDaTransacao>(() => ({
-    tipo: 'COMPRA',
-    ticker: normalizarTicker(tickerInicial),
-    informarPor: 'quantidade',
-    quantidade: '',
-    valorTotal: '',
-    precoUnitario: '',
-    taxa: '',
-    data: dataInicial,
-    corretora: '',
-  }))
+  const edicao = modo.tipo === 'edicao' ? modo.transacao : null
+  const idEditada = edicao?.id ?? null
+  const [valoresIniciais] = useState(() => camposIniciais(modo))
+  // sem mudar o campo, a data não vai para a API: na nova, vale a hora do
+  // registro; na edição, a transação mantém a que tinha
+  const dataInicial = valoresIniciais.data
 
   // o saldo de hoje no ativo, que a validação usa (o react-hook-form pega o
   // resolver novo a cada render)
@@ -144,7 +173,9 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
     .filter((ticker): ticker is string => ticker !== undefined)
 
   const atual = consultar ? posicaoAtual(detalhe.data, detalhe.error) : null
-  const saldoAtual = atual?.posicao.saldo ?? null
+  // o saldo que uma venda pode usar: na edição, sem a transação editada
+  const disponivel = atual === null ? null : saldoDisponivel(atual.posicao.saldo, detalhe.data?.transacoes, idEditada)
+  const saldoAtual = disponivel?.saldo ?? null
   if (saldoAtual === null ? saldo !== null : saldo === null || !saldoAtual.equals(saldo)) {
     // ajuste do estado durante o render, como a documentação do React indica
     // para um valor derivado de outro (sem efeito e sem render a mais na tela)
@@ -156,8 +187,10 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
   // bitcoin → BTC) não é trocado pela cotação dele, nem apagado volta sozinho.
   // Escolher outro ativo, inclusive o primeiro depois de digitar o preço,
   // traz a cotação do novo
-  // para qual ativo a pessoa digitou o preço (só lido no efeito e no evento)
-  const precoDigitadoPara = useRef<string | null>(null)
+  // para qual ativo a pessoa digitou o preço (só lido no efeito e no evento).
+  // Na edição, o preço registrado conta como digitado: a cotação de hoje não o
+  // troca
+  const precoDigitadoPara = useRef<string | null>(edicao === null ? null : valoresIniciais.ticker)
   const dadosDaCotacao = consultar ? cotacao.data : undefined
   useEffect(() => {
     if (dadosDaCotacao?.preco === undefined || dadosDaCotacao.ticker === undefined) return
@@ -172,12 +205,14 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
     }
   }, [dadosDaCotacao, getValues, setValue])
 
-  const mutacao = useCadastrarTransacao()
+  const cadastro = useCadastrarTransacao()
+  const alteracao = useAlterarTransacao()
   const aoEnviar = handleSubmit(async (valores) => {
     const resultado = validarTransacao(valores, { agora: new Date(), dataInicial, saldo })
     if (!resultado.valida) return
     try {
-      await mutacao.mutateAsync({ data: resultado.dados })
+      if (idEditada === null) await cadastro.mutateAsync({ data: resultado.dados })
+      else await alteracao.mutateAsync({ id: idEditada, data: resultado.dados })
       // o resumo, os ativos, a evolução e as listas mudaram
       await clienteDeConsultas.invalidateQueries()
       aoRegistrar({ tipo: resultado.dados.tipo, ticker: resultado.dados.ticker })
@@ -223,7 +258,7 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
     } else dicaDoAtivo = 'Buscando a cotação…'
   }
 
-  const previa = consultar ? calcularPrevia(campos, { atual, dataInicial }) : null
+  const previa = consultar ? calcularPrevia(campos, { atual, dataInicial, edicao: edicao !== null }) : null
   const tickerDaTela = consultar ? tickerConsultado : tickerDigitado
   const campoDeQuantidade = campoDaQuantidade(informarPor)
 
@@ -270,11 +305,11 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
             <option key={ticker} value={ticker} />
           ))}
         </datalist>
-        {atual?.posicao.saldo.greaterThan(0) ? (
+        {disponivel?.saldo.greaterThan(0) ? (
           <p className={estilos.naCarteira}>
             <span>
-              Na carteira: <span className="numero">{formatarQuantidade(atual.posicao.saldo, CASAS_MAXIMAS)}</span>{' '}
-              {tickerDaTela}
+              {disponivel.semAEditada ? 'Na carteira, sem esta transação: ' : 'Na carteira: '}
+              <span className="numero">{formatarQuantidade(disponivel.saldo, CASAS_MAXIMAS)}</span> {tickerDaTela}
             </span>
             {tipo === 'VENDA' ? (
               <button type="button" className={estilos.acaoPequena} onClick={venderTudo}>
@@ -348,7 +383,13 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
           rotulo="Data e hora"
           type="datetime-local"
           numerico
-          dica={campos.data === dataInicial ? 'Sem mudar, vale a hora do registro.' : undefined}
+          dica={
+            campos.data !== dataInicial
+              ? undefined
+              : edicao === null
+                ? 'Sem mudar, vale a hora do registro.'
+                : 'Sem mudar, fica a data registrada.'
+          }
           erro={errors.data?.message}
           {...register('data')}
         />
@@ -376,7 +417,7 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
       ) : null}
 
       <button type="submit" className={classes(botoes.primario, estilos.enviar)} disabled={isSubmitting}>
-        {isSubmitting ? 'Registrando…' : tipo === 'VENDA' ? 'Registrar venda' : 'Registrar compra'}
+        {textoDoBotao(edicao !== null, tipo, isSubmitting)}
       </button>
     </form>
   )

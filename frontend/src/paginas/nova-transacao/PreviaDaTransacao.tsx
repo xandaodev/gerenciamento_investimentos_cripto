@@ -70,6 +70,12 @@ export function PreviaDaTransacao({ previa, tipo, ticker, semPosicao }: Propried
           depois de registrar.
         </p>
       ) : null}
+      {efeito.tipo === 'edicao' ? (
+        <p className={estilos.textoDaPrevia}>
+          Salvar refaz o histórico de {ticker}: o preço médio e o lucro realizado com a mudança aparecem na tela do
+          ativo.
+        </p>
+      ) : null}
       {efeito.tipo === 'sem-posicao' ? (
         <p className={estilos.textoDaPrevia}>
           {semPosicao === 'carregando'

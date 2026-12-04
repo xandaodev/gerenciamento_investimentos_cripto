@@ -25,7 +25,7 @@ export function PaginaNovaTransacao() {
       <title>Nova transação · CriptoVision</title>
       <Dialogo titulo="Nova transação" aoFechar={fechar}>
         <FormularioDaTransacao
-          tickerInicial={busca.get(PARAMETRO_DO_ATIVO) ?? ''}
+          modo={{ tipo: 'nova', tickerInicial: busca.get(PARAMETRO_DO_ATIVO) ?? '' }}
           aoRegistrar={(registrada) => {
             // replace: voltar depois não reabre o formulário já enviado
             void navegar(`/ativos/${encodeURIComponent(registrada.ticker)}`, {
