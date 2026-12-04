@@ -1,0 +1,445 @@
+/* Ativos (docs/design/telas/Ativos.dc.html) */
+
+/* a lista lateral de 300px e o detalhe; abaixo de 1024px, uma coluna só, com
+   a lista em /ativos e o detalhe em /ativos/BTC */
+.layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--espaco-5);
+}
+
+.colunaDaLista,
+.colunaDoDetalhe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+  min-width: 0;
+}
+
+.voltar {
+  display: none;
+  align-items: center;
+  gap: var(--espaco-2);
+  align-self: flex-start;
+  min-height: var(--alvo-de-toque);
+  color: var(--accent);
+}
+
+.carregando {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+
+.card,
+.lista {
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--surface);
+}
+
+.apoio {
+  color: var(--text-muted);
+  font-family: var(--fonte-sans);
+  font-size: 12px;
+}
+
+.nota {
+  color: var(--text-subtle);
+  font-size: 12px;
+}
+
+/* lista lateral */
+.cabecalhoDaLista {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px var(--espaco-4);
+}
+
+.tituloDaLista {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.subtituloDaLista {
+  padding: var(--espaco-4) var(--espaco-4) var(--espaco-2);
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.semItens {
+  padding: 0 var(--espaco-4) var(--espaco-4);
+  color: var(--text-muted);
+}
+
+.itens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemDaLista {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: 60px;
+  padding: 10px var(--espaco-4);
+  border-top: 1px solid var(--border);
+  color: var(--text);
+}
+
+.itemDaLista:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+/* o selecionado: fundo accent-tint e a marca de 2px à esquerda */
+.itemDaLista[data-selecionado] {
+  background: var(--accent-tint-bg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.ladoEsquerdo,
+.ladoDireito {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ladoDireito {
+  align-items: flex-end;
+  font-family: var(--fonte-mono);
+  text-align: right;
+}
+
+.tickerDaLista {
+  font-weight: 600;
+}
+
+.variacaoDaLista {
+  font-size: 12px;
+}
+
+/* cabeçalho do ativo: ticker, preço, variação, ações e o gráfico */
+.cabecalhoDoAtivo {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: var(--espaco-6);
+}
+
+.topoDoAtivo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--espaco-4);
+}
+
+.identificacao {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ticker {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.etiqueta {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio-chip);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.preco {
+  font-size: 36px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.variacao {
+  font-family: var(--fonte-mono);
+  font-size: 15px;
+}
+
+.semCotacao {
+  color: var(--text-muted);
+}
+
+.cotacaoAnterior {
+  color: var(--warning);
+  font-size: 12px;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.areaDoGrafico {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.grafico {
+  height: 300px;
+}
+
+.semGrafico {
+  padding: var(--espaco-6) 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.erroDoGrafico {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  padding: var(--espaco-6) 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* grade de métricas: 4 × 2 com divisórias de 1px */
+.metricas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding: 14px var(--espaco-4);
+  background: var(--surface);
+}
+
+.metrica dd {
+  margin: 0;
+  font-size: 16px;
+}
+
+.rotuloDaMetrica {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* transações do ativo */
+.cabecalhoDoCard {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: 14px var(--espaco-5) var(--espaco-1);
+}
+
+.tituloDoCard {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.linkDoCard {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.linkDoCard:hover {
+  text-decoration: underline;
+}
+
+.notaDoCard {
+  padding: 0 var(--espaco-5) 10px;
+}
+
+.rolagemDaTabela {
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tabela th,
+.tabela td {
+  padding: 12px var(--espaco-3);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabela thead th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tabela th:first-child {
+  padding-left: var(--espaco-5);
+  text-align: left;
+}
+
+.tabela th:last-child,
+.tabela td:last-child {
+  padding-right: var(--espaco-5);
+}
+
+.tabela tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+.tabela tbody th {
+  font-family: var(--fonte-mono);
+  font-weight: 400;
+}
+
+.tabela td {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* colunas de texto (tipo, origem, corretora) */
+.tabela td.texto {
+  color: var(--text-muted);
+  font-family: var(--fonte-sans);
+}
+
+/* data e tipo à esquerda, como no design; os números à direita */
+.tabela th:nth-child(2),
+.tabela td:nth-child(2) {
+  text-align: left;
+}
+
+.compra,
+.tabela td.compra {
+  color: var(--up);
+}
+
+.venda,
+.tabela td.venda {
+  color: var(--down);
+}
+
+.listaDoCelular {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linhaDoCelular {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-3);
+  min-height: 60px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.rodapeDoCard {
+  display: flex;
+  justify-content: center;
+  padding: var(--espaco-3);
+  border-top: 1px solid var(--border);
+}
+
+/* tablet e celular: uma coluna, e a tela mostra a lista ou o detalhe */
+@media (max-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .semAtivoNaRota .colunaDoDetalhe,
+  .comAtivoNaRota .colunaDaLista {
+    display: none;
+  }
+
+  /* em /ativos, nenhum item está aberto */
+  .semAtivoNaRota .itemDaLista[data-selecionado] {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .voltar {
+    display: inline-flex;
+  }
+}
+
+/* celular: métricas em 2 × 4 e transações em linhas */
+@media (max-width: 640px) {
+  .cabecalhoDoAtivo {
+    padding: var(--espaco-4);
+  }
+
+  .preco {
+    font-size: 28px;
+  }
+
+  .variacao {
+    font-size: 14px;
+  }
+
+  .grafico {
+    height: 220px;
+  }
+
+  .metricas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metrica {
+    padding: 10px var(--espaco-3);
+  }
+
+  .metrica dd {
+    font-size: 14px;
+  }
+
+  .cabecalhoDoCard {
+    padding: var(--espaco-3) 14px var(--espaco-1);
+  }
+
+  .notaDoCard {
+    padding: 0 14px 10px;
+  }
+
+  .rolagemDaTabela {
+    display: none;
+  }
+
+  .listaDoCelular {
+    display: block;
+  }
+}

@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 
 import { LayoutPrivado } from './layout/LayoutPrivado'
+import { PaginaAtivos } from './paginas/ativos/PaginaAtivos'
 import { PaginaDeCadastro } from './paginas/acesso/PaginaDeCadastro'
 import { PaginaDeEntrar } from './paginas/acesso/PaginaDeEntrar'
 import { PaginaDeErro } from './paginas/PaginaDeErro'
@@ -25,7 +26,8 @@ export const rotas: RouteObject[] = [
             element: <LayoutPrivado />,
             children: [
               { index: true, element: <PaginaVisaoGeral /> },
-              { path: 'ativos', element: <PaginaEmConstrucao titulo="Ativos" etapa="2.8" /> },
+              { path: 'ativos', element: <PaginaAtivos /> },
+              { path: 'ativos/:ticker', element: <PaginaAtivos /> },
               { path: 'transacoes', element: <PaginaEmConstrucao titulo="Transações" etapa="2.9b" /> },
               { path: 'transacoes/nova', element: <PaginaEmConstrucao titulo="Nova transação" etapa="2.9a" /> },
               { path: 'simulacoes', element: <PaginaEmConstrucao titulo="Simulações" etapa="2.10" /> },

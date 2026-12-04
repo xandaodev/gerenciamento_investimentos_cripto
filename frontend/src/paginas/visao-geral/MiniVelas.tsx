@@ -12,7 +12,7 @@ import { DadosDoGrafico } from '../../graficos/DadosDoGrafico'
 import { GraficoDeVelas } from '../../graficos/GraficoDeVelas'
 import { ValorEmMoeda } from '../../moeda/ValorEmMoeda'
 import botoes from '../../componentes/botoes.module.css'
-import { extremos, velasDoGrafico } from './carteira'
+import { extremos, velasDoGrafico } from '../../carteira/carteira'
 import estilos from './VisaoGeral.module.css'
 
 // Velas diárias dos últimos 40 dias (a 3.2 deixa escolher o par e o intervalo)

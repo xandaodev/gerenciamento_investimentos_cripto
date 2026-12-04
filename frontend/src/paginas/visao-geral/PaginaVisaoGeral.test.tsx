@@ -363,6 +363,16 @@ describe('Visão geral', () => {
     expect(screen.getByRole('link', { name: /Ver detalhes/ })).toHaveAttribute('href', '/ativos')
   })
 
+  it('o ticker de cada ativo abre a tela dele', async () => {
+    simularCarteira()
+    await abrirVisaoGeral()
+
+    const tabela = screen.getByRole('table')
+    expect(within(tabela).getByRole('link', { name: 'BTC' })).toHaveAttribute('href', '/ativos/BTC')
+    const lista = screen.getByRole('list', { name: 'Seus ativos' })
+    expect(within(lista).getByRole('link', { name: 'LINK' })).toHaveAttribute('href', '/ativos/LINK')
+  })
+
   it('sem a PTAX, em reais, mostra traços em vez de valores convertidos', async () => {
     simularCarteira({
       '/api/v1/cambio/usd-brl': () => respostaJson({ status: 503, detail: 'Sem boletim da PTAX.' }, 503),

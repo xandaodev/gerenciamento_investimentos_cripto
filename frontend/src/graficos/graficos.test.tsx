@@ -1,23 +1,29 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { UTCTimestamp } from 'lightweight-charts'
+import { LineStyle, type UTCTimestamp } from 'lightweight-charts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DadosDoGrafico } from './DadosDoGrafico'
 import { GraficoDeArea } from './GraficoDeArea'
-import { GraficoDeVelas } from './GraficoDeVelas'
+import { escalaComPrecoMedio, GraficoDeVelas, ROTULO_DO_PRECO_MEDIO } from './GraficoDeVelas'
 
 // O jsdom não tem canvas: o createChart é trocado por um falso, que guarda as
 // opções e os dados recebidos. O resto da biblioteca (séries, enums) é o real
 const falso = vi.hoisted(() => {
-  const serie = { setData: vi.fn() }
+  const linha = { id: 'linha-do-preco-medio' }
+  const serie = {
+    setData: vi.fn(),
+    applyOptions: vi.fn(),
+    createPriceLine: vi.fn(() => linha),
+    removePriceLine: vi.fn(),
+  }
   const grafico = {
     addSeries: vi.fn(() => serie),
     applyOptions: vi.fn(),
     timeScale: vi.fn(() => ({ fitContent: vi.fn() })),
     remove: vi.fn(),
   }
-  return { serie, grafico, createChart: vi.fn(() => grafico) }
+  return { linha, serie, grafico, createChart: vi.fn(() => grafico) }
 })
 
 vi.mock('lightweight-charts', async (original) => ({
@@ -73,6 +79,69 @@ describe('GraficoDeVelas', () => {
     expect(opcoes.layout.attributionLogo).toBe(false)
     expect(opcoes.rightPriceScale.visible).toBe(false)
     expect(falso.serie.setData).toHaveBeenLastCalledWith(velas)
+    expect(falso.serie.createPriceLine).not.toHaveBeenCalled()
+  })
+
+  it('completo, tem eixos e a linha tracejada do preço médio, trocada quando ele muda', () => {
+    const velas = [{ time: t(10), open: 1, high: 3, low: 0.5, close: 2 }]
+    const detalhes = { comHora: true, formatarPreco: String, precoMedio: 1.5 }
+    const { rerender } = render(
+      <GraficoDeVelas velas={velas} descricao="Velas de BTC/USDT" className={undefined} detalhes={detalhes} />,
+    )
+
+    const [, opcoes] = falso.createChart.mock.calls[0] as unknown as [
+      HTMLElement,
+      { rightPriceScale: { visible?: boolean }; timeScale: { visible?: boolean } },
+    ]
+    expect(opcoes.rightPriceScale.visible).toBeUndefined()
+    expect(opcoes.timeScale.visible).toBeUndefined()
+    expect(falso.grafico.applyOptions).toHaveBeenCalledWith(expect.objectContaining({ timeScale: { timeVisible: true } }))
+    expect(falso.serie.createPriceLine).toHaveBeenCalledWith(
+      expect.objectContaining({ price: 1.5, title: ROTULO_DO_PRECO_MEDIO, lineStyle: LineStyle.Dashed }),
+    )
+
+    // sem posição, a linha sai
+    rerender(
+      <GraficoDeVelas
+        velas={velas}
+        descricao="Velas de BTC/USDT"
+        className={undefined}
+        detalhes={{ ...detalhes, precoMedio: null }}
+      />,
+    )
+    expect(falso.serie.removePriceLine).toHaveBeenCalledWith(falso.linha)
+    expect(falso.serie.createPriceLine).toHaveBeenCalledOnce()
+  })
+
+  it('ao sair, não mexe na linha de um gráfico já desfeito', () => {
+    const velas = [{ time: t(10), open: 1, high: 3, low: 0.5, close: 2 }]
+    const { unmount } = render(
+      <GraficoDeVelas
+        velas={velas}
+        descricao="Velas de BTC/USDT"
+        className={undefined}
+        detalhes={{ comHora: false, formatarPreco: String, precoMedio: 1.5 }}
+      />,
+    )
+
+    unmount()
+    expect(falso.grafico.remove).toHaveBeenCalledOnce()
+    expect(falso.serie.removePriceLine).not.toHaveBeenCalled()
+  })
+})
+
+describe('escalaComPrecoMedio', () => {
+  const original = { priceRange: { minValue: 10, maxValue: 20 } }
+
+  it('estica a escala até o preço médio, para a linha ficar à vista', () => {
+    expect(escalaComPrecoMedio(original, 5)?.priceRange).toEqual({ minValue: 5, maxValue: 20 })
+    expect(escalaComPrecoMedio(original, 25)?.priceRange).toEqual({ minValue: 10, maxValue: 25 })
+    expect(escalaComPrecoMedio(original, 15)?.priceRange).toEqual({ minValue: 10, maxValue: 20 })
+  })
+
+  it('sem preço médio ou sem velas, não mexe', () => {
+    expect(escalaComPrecoMedio(original, null)).toBe(original)
+    expect(escalaComPrecoMedio(null, 5)).toBeNull()
   })
 })
 

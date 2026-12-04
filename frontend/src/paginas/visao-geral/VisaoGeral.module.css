@@ -280,6 +280,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.linkDoAtivo {
+  color: var(--text);
+}
+
+.linkDoAtivo:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 .pnlPercentual {
   display: block;
   font-size: 12px;

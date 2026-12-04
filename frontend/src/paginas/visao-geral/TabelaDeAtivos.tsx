@@ -3,22 +3,12 @@ import { Link } from 'react-router'
 
 import type { PosicaoDaCarteira } from '../../api/gerado/modelos'
 import { classes } from '../../componentes/classes'
+import { SemCotacao } from '../../componentes/SemCotacao'
 import { classeDaTendencia } from '../../componentes/tendencia'
 import { formatarPorcentagem, formatarQuantidade } from '../../formatacao/formatacao'
 import { ValorEmMoeda } from '../../moeda/ValorEmMoeda'
-import { alocacaoPercentual, ordenarPorValor } from './carteira'
+import { alocacaoPercentual, ordenarPorValor } from '../../carteira/carteira'
 import estilos from './VisaoGeral.module.css'
-
-// Célula de um ativo sem cotação: um traço para quem vê, o motivo para o leitor
-// de tela. Nunca zero (CLAUDE.md, "Quotes")
-function SemCotacao() {
-  return (
-    <>
-      <span aria-hidden="true">—</span>
-      <span className="somente-leitor">sem cotação</span>
-    </>
-  )
-}
 
 function Porcentagem({ valor }: { valor: string | null | undefined }) {
   if (valor === null || valor === undefined) return <SemCotacao />
@@ -68,6 +58,16 @@ function Pnl({ ativo }: { ativo: PosicaoDaCarteira }) {
   )
 }
 
+// o ticker abre a tela do ativo
+function LinkDoAtivo({ ticker }: { ticker: string | undefined }) {
+  if (!ticker) return null
+  return (
+    <Link to={`/ativos/${encodeURIComponent(ticker)}`} className={estilos.linkDoAtivo}>
+      {ticker}
+    </Link>
+  )
+}
+
 interface Propriedades {
   readonly ativos: readonly PosicaoDaCarteira[]
   readonly valorTotal: string | undefined
@@ -110,7 +110,9 @@ export function TabelaDeAtivos({ ativos, valorTotal }: Propriedades) {
               <tbody>
                 {ordenados.map((ativo) => (
                   <tr key={ativo.ticker}>
-                    <th scope="row">{ativo.ticker}</th>
+                    <th scope="row">
+                      <LinkDoAtivo ticker={ativo.ticker} />
+                    </th>
                     <td className="numero">{formatarQuantidade(ativo.saldo ?? '0')}</td>
                     <td>
                       <ValorEmMoeda valorEmDolar={ativo.precoMedio ?? '0'} tipo="preco" />
@@ -138,7 +140,7 @@ export function TabelaDeAtivos({ ativos, valorTotal }: Propriedades) {
               <li key={ativo.ticker} className={estilos.itemDaLista}>
                 <div className={estilos.ladoEsquerdo}>
                   <span className={estilos.tickerDaLista}>
-                    {ativo.ticker} <Porcentagem valor={ativo.variacao24hPercentual} />
+                    <LinkDoAtivo ticker={ativo.ticker} /> <Porcentagem valor={ativo.variacao24hPercentual} />
                   </span>
                   <span className={estilos.apoio}>
                     médio <ValorEmMoeda valorEmDolar={ativo.precoMedio ?? '0'} tipo="preco" />

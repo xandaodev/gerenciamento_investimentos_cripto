@@ -1144,6 +1144,20 @@ A tela não faz nenhum cálculo financeiro novo: mostra os valores do resumo do 
 * **Atualização:** o resumo é refeito a cada 60 segundos com a aba visível, o mesmo tempo do cache de cotações; com a aba escondida, ele para. Se uma atualização falhar, os valores anteriores continuam na tela com um aviso do horário deles. O rodapé mostra o horário das cotações usadas.
 * **Carteira vazia:** sem nenhuma transação, a tela convida a registrar a primeira, sem pedir a evolução nem as velas. Com todos os ativos vendidos, ela mostra o PNL histórico e a evolução, e a tabela diz que não há posição aberta.
 
+## 22.5 Ativos (tela do frontend, etapa 2.8)
+
+Como a Visão geral (22.4), a tela não faz nenhum cálculo financeiro novo: mostra o resumo do `/api/v1` (seções 20 a 22), o detalhe do ativo (20.1) e as velas (22.1).
+
+* **Lista lateral:** as posições abertas, na ordem da tabela da Visão geral (do maior valor atual para o menor, e as sem cotação no fim, por ticker), com o valor atual, a fatia da carteira (a mesma alocação da 22.4, ou "sem cotação") e a variação de 24 horas. Depois, em "Encerrados", os ativos vendidos por inteiro, por ticker, com o lucro realizado.
+* **Qual ativo abre:** `/ativos/{ticker}` abre o ativo da URL, em maiúsculas. Um nome que o backend normaliza (`bitcoin` vira `BTC`) troca a URL pelo ticker. `/ativos` abre a maior posição ou, sem posição aberta, o primeiro encerrado. Um ativo sem nenhuma transação do usuário (`404`) mostra o convite para registrar uma compra dele. Com a carteira vazia, `/ativos` convida a registrar a primeira transação. No celular, `/ativos` mostra só a lista, e `/ativos/{ticker}` só o detalhe, com o caminho de volta.
+* **Cotação:** o preço atual e a variação de 24 horas, na moeda escolhida (PTAX de venda do boletim mais recente, como na 22.4). Sem cotação, um aviso, nunca zero. Com a cotação guardada (Binance fora do ar), o horário dela.
+* **Gráfico:** as velas do par contra o USDT, em dólar, como a Binance as dá: 15 minutos, 1 hora, 4 horas, 1 dia (o padrão, decisão AT), 1 semana e 1 mês, as 90 mais recentes. As de horas e minutos ficam no fuso de quem usa o app; as de um dia ou mais, no dia UTC (decisão AK). Com posição aberta, uma linha tracejada marca o preço médio do usuário (em USDT, o mesmo `precoMedio` da seção 2), e a escala do gráfico sempre a inclui. O USDT não tem gráfico (vale sempre 1). Velas de uma consulta anterior (Binance fora do ar) vêm com o horário dela. As velas são buscadas de novo no tempo do cache de cada intervalo (de 1 minuto no `15m` e no `1h` a 30 minutos no `1M`), e os dados também ficam numa tabela.
+* **Métricas:** quantidade, preço médio (um traço sem posição aberta), total investido (o custo da posição atual, `custoTotal`, igual ao da 22.4), valor atual, PNL não realizado (valor e percentual), PNL realizado, número de transações e data da primeira compra (no fuso de quem usa o app). Os valores em dinheiro seguem a moeda escolhida.
+* **Transações do ativo:** todas, da mais nova para a mais antiga, as 10 primeiras e o resto a pedido, com data e hora, tipo, quantidade, preço, taxa, total (quantidade × preço, sem a taxa), origem e corretora. **Sempre em dólar (USDT), como foram registradas** (decisão AS): convertê-las pela PTAX de hoje daria um valor em reais que ninguém pagou. A coluna Diário espera a 3.4.
+* **Ações:** "Simular" (só com posição aberta, e nunca no USDT) leva a `/simulacoes?ativo=BTC`; "Comprar / vender" leva a `/transacoes/nova?ativo=BTC`; "Ver em Transações", a `/transacoes?ativo=BTC`. A Nova transação (2.9a), as Transações (2.9b) e as Simulações (2.10) leem o mesmo parâmetro `ativo`. "Criar alerta" fica oculto até a 3.5.
+* **Atualização:** o resumo e o detalhe são refeitos a cada 60 segundos com a aba visível, como na 22.4. Se uma atualização do detalhe falhar, os valores anteriores continuam com o aviso do horário deles.
+* Na Visão geral, o ticker de cada ativo da tabela abre a tela dele.
+
 ---
 
 ## 23. Simulação de DCA

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PosicaoDaCarteira } from '../../api/gerado/modelos'
+import type { PosicaoDaCarteira } from '../api/gerado/modelos'
 import {
   alocacaoPercentual,
   carteiraVazia,
@@ -106,6 +106,15 @@ describe('velasDoGrafico', () => {
       { abertaEm: '2026-12-03T00:00:00Z', abertura: '2' },
     ])
     expect(velas).toEqual([{ time: Date.parse('2026-12-02T00:00:00Z') / 1000, open: 1, high: 3, low: 0.5, close: 2 }])
+  })
+
+  it('as de horas e minutos ficam no fuso de quem vê (os testes rodam no de São Paulo)', () => {
+    const [vela] = velasDoGrafico(
+      [{ abertaEm: '2026-12-02T15:00:00Z', abertura: '1', maxima: '3', minima: '0.5', fechamento: '2' }],
+      true,
+    )
+    // 12h em São Paulo, escrito como se fosse UTC
+    expect(vela?.time).toBe(Date.parse('2026-12-02T12:00:00Z') / 1000)
   })
 })
 
