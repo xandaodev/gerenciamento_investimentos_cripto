@@ -114,6 +114,7 @@ Três modos em abas grandes, cálculo instantâneo enquanto digita:
 2. **Nova compra:** valor em US$ e preço (preenchido com a cotação). Resultado: novo preço médio `(qtd × médio + valor) / (qtd + valor/preço)`, variação do médio, quantidade comprada, nova quantidade, total investido, PNL logo após.
 3. **Venda parcial:** slider de 5% a 100% da posição. Resultado: lucro realizado `(preço − médio) × qtd vendida`, valor recebido, o que sobra, preço médio restante (não muda), valor que entra no IR do mês.
 Ações: "Criar alerta neste preço", "Salvar cenário". Aviso: não considera taxas nem impostos.
+- Como ficou na etapa 2.10: os modos são três botões com o título e a descrição (no celular, só o título, numa linha); a escolha do ativo e a posição de hoje ficam no topo do card das entradas, e só entram as posições abertas, sem o USDT. Os valores ficam em dólar, e o destaque do preço-alvo e da venda parcial também em reais, pela PTAX (decisão AZ). Na nova compra, o "PNL logo após" deu lugar à distância do preço da compra até o novo médio (decisão AY). A venda parcial usa a cotação de hoje e mostra também o custo da parte vendida; a régua dela vai de 0% a 100%. Nas réguas, o rótulo de uma marca perto demais da anterior sobe para cima da linha. "Criar alerta neste preço", "Salvar cenário" e o valor do IR do mês ficam ocultos (decisão I).
 
 ### Ativos — `Ativos.dc.html`
 - Lista lateral de ativos (valor, % da carteira, variação 24h); o selecionado tem fundo `accent-tint-bg` e marca de 2px à esquerda.
