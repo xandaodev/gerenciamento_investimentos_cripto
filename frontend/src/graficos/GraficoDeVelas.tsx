@@ -147,7 +147,9 @@ export function GraficoDeVelas({ velas, descricao, className, detalhes }: Propri
       title: ROTULO_DO_PRECO_MEDIO,
     })
     return () => {
-      serie.removePriceLine(linha)
+      // ao sair da tela, o gráfico (e a série) já foi desfeito pelo efeito que o
+      // criou, declarado antes: tirar a linha dele lançaria "Object is disposed"
+      if (serieRef.current === serie) serie.removePriceLine(linha)
     }
   }, [precoMedio, completo])
 

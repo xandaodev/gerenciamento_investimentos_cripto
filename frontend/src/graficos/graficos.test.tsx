@@ -112,6 +112,22 @@ describe('GraficoDeVelas', () => {
     expect(falso.serie.removePriceLine).toHaveBeenCalledWith(falso.linha)
     expect(falso.serie.createPriceLine).toHaveBeenCalledOnce()
   })
+
+  it('ao sair, não mexe na linha de um gráfico já desfeito', () => {
+    const velas = [{ time: t(10), open: 1, high: 3, low: 0.5, close: 2 }]
+    const { unmount } = render(
+      <GraficoDeVelas
+        velas={velas}
+        descricao="Velas de BTC/USDT"
+        className={undefined}
+        detalhes={{ comHora: false, formatarPreco: String, precoMedio: 1.5 }}
+      />,
+    )
+
+    unmount()
+    expect(falso.grafico.remove).toHaveBeenCalledOnce()
+    expect(falso.serie.removePriceLine).not.toHaveBeenCalled()
+  })
 })
 
 describe('escalaComPrecoMedio', () => {
