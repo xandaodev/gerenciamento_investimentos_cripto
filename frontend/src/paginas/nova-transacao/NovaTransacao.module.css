@@ -76,6 +76,17 @@
   min-width: 0;
 }
 
+/* a data precisa de mais espaço que a corretora, e em letra menor (como no
+   design), para caber inteira no celular */
+.dataECorretora {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.dataECorretora input[type='datetime-local'] {
+  padding: 0 var(--espaco-2);
+  font-size: 13px;
+}
+
 .previa {
   display: flex;
   flex-direction: column;

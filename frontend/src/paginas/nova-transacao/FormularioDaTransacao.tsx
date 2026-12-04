@@ -336,7 +336,7 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
         />
       </div>
 
-      <div className={estilos.dupla}>
+      <div className={classes(estilos.dupla, estilos.dataECorretora)}>
         <CampoDeTexto
           rotulo="Data e hora"
           type="datetime-local"
