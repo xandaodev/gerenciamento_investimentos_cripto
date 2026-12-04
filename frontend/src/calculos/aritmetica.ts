@@ -9,8 +9,12 @@
 // - divide(divisor, casas, HALF_UP) é dividirComCasas.
 import { Decimal, type ValorDecimal } from '../formatacao/decimal'
 
-// Somas, subtrações e multiplicações exatas: valores de até 38 dígitos (o
-// DECIMAL(38, 18) do banco) multiplicados cabem com folga em 200 dígitos
+// Somas, subtrações e multiplicações exatas em 200 dígitos. Quantidades e
+// preços têm até 38 (o DECIMAL(38, 18) do banco), mas o custo acumulado pode
+// passar disso: soma valores com até 36 casas e, depois de uma venda parcial,
+// guarda 34 dígitos em qualquer escala (um caso de compra.json tem 57). Com o
+// preço médio de pelo menos 10^-18, o custo fica acima de 10^-36 e tem perto
+// de 110 dígitos no pior caso; vezes um saldo de 38, ainda cabe nos 200
 export const Exato = Decimal.clone({ precision: 200 })
 
 // O quociente cortado (para baixo) com 200 dígitos, antes do arredondamento

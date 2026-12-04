@@ -64,6 +64,8 @@ export interface ResultadoDaVenda {
   readonly lucroRealizado: Decimal
   // bruto − taxa
   readonly valorRecebido: Decimal
+  // custo antes − custo que fica, exato
+  readonly custoDaParteVendida: Decimal
 }
 
 // Venda: o custo que fica é proporcional ao saldo que fica (o preço médio não
@@ -83,5 +85,6 @@ export function aplicarVenda(posicao: Posicao, operacao: Operacao): ResultadoDaV
     posicao: { saldo: new Decimal(novoSaldo), custoTotal: custoRestante },
     lucroRealizado: new Decimal(valorRecebido.minus(custoDaParteVendida)),
     valorRecebido: new Decimal(valorRecebido),
+    custoDaParteVendida: new Decimal(custoDaParteVendida),
   }
 }

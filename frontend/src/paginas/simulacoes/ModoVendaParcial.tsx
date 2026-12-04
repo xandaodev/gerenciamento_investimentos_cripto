@@ -73,7 +73,6 @@ export function ModoVendaParcial({ ativo, campos, aoMudarCampos, seletor }: Prop
   }
 
   const medioQueFica = precoMedio(venda.posicao)
-  const custoDaParteVendida = posicao.custoTotal.minus(venda.posicao.custoTotal)
 
   return (
     <>
@@ -89,7 +88,7 @@ export function ModoVendaParcial({ ativo, campos, aoMudarCampos, seletor }: Prop
         metricas={
           <>
             <Metrica rotulo="Você recebe">{formatarMoeda(venda.valorRecebido, 'USD')}</Metrica>
-            <Metrica rotulo="Custo da parte vendida">{formatarMoeda(custoDaParteVendida, 'USD')}</Metrica>
+            <Metrica rotulo="Custo da parte vendida">{formatarMoeda(venda.custoDaParteVendida, 'USD')}</Metrica>
             <Metrica rotulo="Fica na posição">
               {formatarQuantidade(venda.posicao.saldo)} {ticker}
             </Metrica>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { Decimal } from '../formatacao/decimal'
-import { dividirComCasas, percentual } from './aritmetica'
-import { posicaoDe, precoMedio, SEM_POSICAO, valorBruto } from './posicao'
+import { dividirComCasas, Exato, percentual } from './aritmetica'
+import { aplicarVenda, posicaoDe, precoMedio, SEM_POSICAO, valorBruto } from './posicao'
 import { precoDoAtalho, quantidadeDaFatia } from './simulacoes'
 
 // As contas da compra, da venda e das simulações, com os valores do BigDecimal
@@ -13,7 +13,7 @@ function igual(valor: Decimal | null, esperado: string) {
   expect(valor?.equals(esperado), `${valor?.toFixed() ?? 'nulo'} deveria ser ${esperado}`).toBe(true)
 }
 
-describe('precoMedio e valorBruto', () => {
+describe('precoMedio, valorBruto e aplicarVenda', () => {
   it('não inventa preço médio sem saldo', () => {
     expect(precoMedio(SEM_POSICAO)).toBeNull()
     expect(precoMedio(posicaoDe('0', '0'))).toBeNull()
@@ -24,6 +24,17 @@ describe('precoMedio e valorBruto', () => {
       valorBruto({ quantidade: '0.123456789012345678', precoUnitario: '99999999999999999999.999999999999999999' }),
       '12345678901234567799.999999999999999999876543210987654322',
     )
+  })
+
+  it('dá o custo da parte vendida exato, mesmo com o custo acima de 34 dígitos', () => {
+    const custo = '111111111011111111010.987654321098765432876543210987654322'
+    const venda = aplicarVenda(posicaoDe('3', custo), { quantidade: '1', precoUnitario: '1', taxa: '0' })
+    if (venda === null) throw new Error('A venda cabe no saldo.')
+    // o que saiu mais o que ficou é o custo de antes, sem perder dígito
+    expect(new Exato(venda.custoDaParteVendida).plus(venda.posicao.custoTotal).toFixed()).toBe(custo)
+    // a subtração no Decimal de 34 dígitos arredondaria
+    expect(new Decimal(custo).minus(venda.posicao.custoTotal).equals(venda.custoDaParteVendida)).toBe(false)
+    expect(new Exato(venda.valorRecebido).minus(venda.custoDaParteVendida).equals(venda.lucroRealizado)).toBe(true)
   })
 
   it('não muda o valor ao trocar a precisão do Decimal', () => {

@@ -76,7 +76,8 @@ export function simularNovaCompra(
 export interface SimulacaoDePrecoAlvo {
   // saldo × alvo − custo: o resultado de vender tudo no alvo
   readonly lucro: Decimal
-  // lucro ÷ custo, em percentual; nulo sem custo (o backend recusaria)
+  // lucro ÷ custo, em percentual; nulo sem custo (não acontece: com saldo, o
+  // custo é positivo; o backend daria erro na divisão por zero)
   readonly percentual: Decimal | null
   // saldo × alvo
   readonly valorNoAlvo: Decimal
