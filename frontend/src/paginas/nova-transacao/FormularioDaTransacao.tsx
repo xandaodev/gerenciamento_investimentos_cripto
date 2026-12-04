@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form'
 
 import { ErroDaApi } from '../../api/cliente-http'
@@ -15,15 +15,16 @@ import { Decimal } from '../../formatacao/decimal'
 import { formatarPorcentagem, formatarPreco, formatarQuantidade } from '../../formatacao/formatacao'
 import { CampoDeTexto } from '../../formularios/CampoDeTexto'
 import { aplicarErrosDaApi } from '../../formularios/erros-da-api'
-import { lerNumeroDigitado, paraOCampo } from '../../formularios/numero-digitado'
+import { paraOCampo } from '../../formularios/numero-digitado'
 import { useValorAtrasado } from '../../formularios/useValorAtrasado'
 import {
   calcularPrevia,
+  avisoDoPreco,
   campoDaQuantidade,
   CASAS_MAXIMAS,
+  equivalenteNoOutroModo,
   normalizarTicker,
   paraOCampoDeData,
-  quantidadeDosCampos,
   tickerValido,
   validarTransacao,
   type CampoDaTransacao,
@@ -151,17 +152,25 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
   }
 
   // O preço vem da cotação de cada ativo escolhido, até a pessoa mexer nele: o
-  // preço digitado para um ativo nunca é trocado (nem apagado volta sozinho).
-  // Um nome que o backend normaliza (bitcoin) vira o ticker
-  const [precoDigitadoPara, setPrecoDigitadoPara] = useState<string | null>(null)
+  // preço digitado para um ativo (ou para o nome que vira o ticker dele, como
+  // bitcoin → BTC) não é trocado pela cotação dele, nem apagado volta sozinho.
+  // Escolher outro ativo, inclusive o primeiro depois de digitar o preço,
+  // traz a cotação do novo
+  // para qual ativo a pessoa digitou o preço (só lido no efeito e no evento)
+  const precoDigitadoPara = useRef<string | null>(null)
   const dadosDaCotacao = consultar ? cotacao.data : undefined
   useEffect(() => {
     if (dadosDaCotacao?.preco === undefined || dadosDaCotacao.ticker === undefined) return
-    if (dadosDaCotacao.ticker !== getValues('ticker')) setValue('ticker', dadosDaCotacao.ticker)
-    if (precoDigitadoPara !== dadosDaCotacao.ticker) {
+    const pedido = getValues('ticker')
+    if (dadosDaCotacao.ticker !== pedido) {
+      // o nome vira o ticker, e o preço digitado para o nome passa a ser dele
+      if (precoDigitadoPara.current === pedido) precoDigitadoPara.current = dadosDaCotacao.ticker
+      setValue('ticker', dadosDaCotacao.ticker)
+    }
+    if (precoDigitadoPara.current !== dadosDaCotacao.ticker) {
       setValue('precoUnitario', paraOCampo(new Decimal(dadosDaCotacao.preco)))
     }
-  }, [dadosDaCotacao, precoDigitadoPara, getValues, setValue])
+  }, [dadosDaCotacao, getValues, setValue])
 
   const mutacao = useCadastrarTransacao()
   const aoEnviar = handleSubmit(async (valores) => {
@@ -187,15 +196,11 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
 
   function mudarModo(novo: InformarPor) {
     if (novo === informarPor) return
-    // o outro campo começa com o equivalente do que já foi digitado
-    const quantidade = quantidadeDosCampos(campos)
-    const preco = lerNumeroDigitado(campos.precoUnitario)
-    if (novo === 'total' && campos.valorTotal.trim() === '' && quantidade !== null && preco !== null) {
-      setValue('valorTotal', paraOCampo(quantidade.times(preco).toDecimalPlaces(2)))
-    }
-    if (novo === 'quantidade' && campos.quantidade.trim() === '' && quantidade !== null) {
-      setValue('quantidade', paraOCampo(quantidade))
-    }
+    // o outro campo recebe o equivalente exato do que já foi digitado: trocar
+    // de modo nunca muda a quantidade que será gravada
+    const equivalente = equivalenteNoOutroModo(campos)
+    if (equivalente?.valorTotal !== undefined) setValue('valorTotal', equivalente.valorTotal)
+    if (equivalente?.quantidade !== undefined) setValue('quantidade', equivalente.quantidade)
     setValue('informarPor', novo)
   }
 
@@ -205,6 +210,7 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
     setValue('quantidade', paraOCampo(saldo), { shouldValidate: true })
   }
 
+  const registroDoPreco = register('precoUnitario')
   const registroDoTicker = register('ticker', { setValueAs: (valor: string) => normalizarTicker(valor) })
 
   let dicaDoAtivo: string | undefined
@@ -315,15 +321,16 @@ export function FormularioDaTransacao({ tickerInicial, aoRegistrar }: Propriedad
       <div className={estilos.dupla}>
         <CampoDeTexto
           rotulo="Preço unitário (US$)"
+          dica={avisoDoPreco(campos.precoUnitario, dadosDaCotacao?.preco) ?? undefined}
           inputMode="decimal"
           autoComplete="off"
           numerico
           erro={errors.precoUnitario?.message}
-          {...register('precoUnitario', {
-            onChange: () => {
-              setPrecoDigitadoPara(normalizarTicker(getValues('ticker')))
-            },
-          })}
+          {...registroDoPreco}
+          onChange={(evento) => {
+            precoDigitadoPara.current = normalizarTicker(getValues('ticker'))
+            void registroDoPreco.onChange(evento)
+          }}
         />
         <CampoDeTexto
           rotulo="Taxa (US$)"

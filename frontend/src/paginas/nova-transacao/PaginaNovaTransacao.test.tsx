@@ -183,6 +183,56 @@ describe('Nova transação', () => {
     expect(within(janela).getByRole('region', { name: 'Prévia' })).toHaveTextContent('Fica na carteira0 BTC')
   })
 
+  it('vende tudo, troca para o valor total e grava a mesma quantidade', async () => {
+    const { usuario, fetchFalso } = abrir('/transacoes/nova?ativo=BTC', {
+      transacao: () => respostaJson({ id: 11 }, 201),
+    })
+    const janela = await dialogo()
+    await within(janela).findByText(/Na carteira:/)
+    const preco = within(janela).getByLabelText('Preço unitário (US$)')
+    await usuario.clear(preco)
+    await usuario.type(preco, '68420,37')
+    await usuario.click(within(janela).getByRole('button', { name: 'Venda' }))
+    await usuario.click(within(janela).getByRole('button', { name: 'Vender tudo' }))
+    await usuario.click(within(janela).getByRole('button', { name: 'Valor total' }))
+
+    expect(within(janela).getByLabelText('Valor total (US$)')).toHaveValue('2818,919244')
+    expect(within(janela).getByRole('region', { name: 'Prévia' })).toHaveTextContent('Quantidade0,0412 BTC')
+    await usuario.click(within(janela).getByRole('button', { name: 'Registrar venda' }))
+    await waitFor(() => {
+      expect(corpoDoPost(fetchFalso)).toMatchObject({ quantidade: '0.0412', precoUnitario: '68420.37' })
+    })
+    expect(within(janela).queryByText(/Você tem só/)).not.toBeInTheDocument()
+  })
+
+  it('avisa, sem bloquear, um preço muito longe da cotação', async () => {
+    const { usuario } = abrir()
+    const janela = await dialogo()
+    const preco = within(janela).getByLabelText('Preço unitário (US$)')
+    await within(janela).findByDisplayValue('68420')
+    await usuario.clear(preco)
+    await usuario.type(preco, '68.420')
+    expect(within(janela).getByText(/Bem longe da cotação de hoje \(US\$ 68\.420,00\)/)).toBeInTheDocument()
+    expect(preco).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('não troca o preço digitado para um nome que vira o ticker', async () => {
+    const { usuario } = abrir('/transacoes/nova', {
+      extras: {
+        '/api/v1/cotacoes/BITCOIN': () => respostaJson(COTACAO_BTC),
+        '/api/v1/ativos/BITCOIN': () => respostaJson(DETALHE_BTC),
+      },
+    })
+    const janela = await dialogo()
+    await usuario.type(within(janela).getByLabelText('Ativo'), 'bitcoin')
+    await usuario.type(within(janela).getByLabelText('Preço unitário (US$)'), '60000')
+    await waitFor(() => {
+      expect(within(janela).getByLabelText('Ativo')).toHaveValue('BTC')
+    })
+    await within(janela).findByText(/Na carteira:/)
+    expect(within(janela).getByLabelText('Preço unitário (US$)')).toHaveValue('60000')
+  })
+
   it('não envia uma venda maior que o saldo de hoje', async () => {
     const { usuario, fetchFalso } = abrir()
     const janela = await dialogo()

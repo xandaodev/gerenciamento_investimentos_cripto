@@ -10,8 +10,8 @@ import { CadastrarTransacaoBody } from '../../api/gerado/zod/criptovision.zod'
 import type { DadosDaTransacao } from '../../api/gerado/modelos'
 import { aplicarCompra, aplicarVenda, precoMedio, valorBruto, type Posicao } from '../../calculos/posicao'
 import { Decimal } from '../../formatacao/decimal'
-import { formatarQuantidade } from '../../formatacao/formatacao'
-import { digitosDe, lerNumeroDigitado, paraAApi, problemaDoNumero } from '../../formularios/numero-digitado'
+import { formatarPreco, formatarQuantidade } from '../../formatacao/formatacao'
+import { digitosDe, lerNumeroDigitado, paraAApi, paraOCampo, problemaDoNumero } from '../../formularios/numero-digitado'
 
 export type TipoDaTransacao = 'COMPRA' | 'VENDA'
 export type InformarPor = 'quantidade' | 'total'
@@ -123,17 +123,27 @@ function problemaDaData(valor: string, agora: Date): string | null {
 interface OpcoesDoNumero {
   // a taxa pode ser zero; quantidade, preço e total não
   readonly podeSerZero?: boolean
+  readonly casas?: number
+  readonly inteiros?: number
 }
 
-function problemaDoValor(texto: string, { podeSerZero = false }: OpcoesDoNumero = {}): string | null {
+// O valor total não vai para a API (só a quantidade tirada dele), e o
+// equivalente exato de quantidade × preço tem até 18 + 18 casas e 20 + 20
+// dígitos inteiros: trocar de modo nunca pode ser recusado nem arredondado
+const LIMITES_DO_TOTAL = { casas: 2 * CASAS_MAXIMAS, inteiros: 2 * DIGITOS_INTEIROS_MAXIMOS } as const
+
+function problemaDoValor(
+  texto: string,
+  { podeSerZero = false, casas: casasMaximas = CASAS_MAXIMAS, inteiros: inteirosMaximos = DIGITOS_INTEIROS_MAXIMOS }: OpcoesDoNumero = {},
+): string | null {
   const problema = problemaDoNumero(texto)
   if (problema !== null) return problema
   const valor = lerNumeroDigitado(texto) ?? new Decimal(0)
   if (!podeSerZero && !valor.greaterThan(0)) return 'Digite um valor maior que zero.'
   const { inteiros, casas } = digitosDe(valor)
-  if (casas > CASAS_MAXIMAS) return `Use no máximo ${String(CASAS_MAXIMAS)} casas decimais.`
-  if (inteiros > DIGITOS_INTEIROS_MAXIMOS) {
-    return `Use no máximo ${String(DIGITOS_INTEIROS_MAXIMOS)} dígitos antes da vírgula.`
+  if (casas > casasMaximas) return `Use no máximo ${String(casasMaximas)} casas decimais.`
+  if (inteiros > inteirosMaximos) {
+    return `Use no máximo ${String(inteirosMaximos)} dígitos antes da vírgula.`
   }
   return null
 }
@@ -156,10 +166,42 @@ export function quantidadeDosCampos(campos: CamposDaTransacao): Decimal | null {
   if (campos.informarPor === 'quantidade') {
     return problemaDoValor(campos.quantidade) === null ? lerNumeroDigitado(campos.quantidade) : null
   }
-  if (problemaDoValor(campos.valorTotal) !== null || problemaDoValor(campos.precoUnitario) !== null) return null
+  if (problemaDoValor(campos.valorTotal, LIMITES_DO_TOTAL) !== null || problemaDoValor(campos.precoUnitario) !== null) {
+    return null
+  }
   const total = lerNumeroDigitado(campos.valorTotal)
   const preco = lerNumeroDigitado(campos.precoUnitario)
   return total === null || preco === null ? null : quantidadeDoTotal(total, preco)
+}
+
+// O campo do outro modo, com o equivalente exato do que já foi digitado: o
+// total é quantidade × preço sem arredondar, e total ÷ preço volta à mesma
+// quantidade. Nulo se a quantidade ou o preço ainda não são números válidos
+export function equivalenteNoOutroModo(campos: CamposDaTransacao): Partial<CamposDaTransacao> | null {
+  const quantidade = quantidadeDosCampos(campos)
+  if (quantidade === null) return null
+  if (campos.informarPor === 'quantidade') {
+    const preco = problemaDoValor(campos.precoUnitario) === null ? lerNumeroDigitado(campos.precoUnitario) : null
+    if (preco === null) return null
+    return { valorTotal: paraOCampo(valorBruto({ quantidade, precoUnitario: preco })) }
+  }
+  return { quantidade: paraOCampo(quantidade) }
+}
+
+// Um preço a mais de 50% da cotação de hoje (para cima ou para baixo) ganha um
+// aviso, sem bloquear: numa data antiga é normal, mas no dia é quase sempre o
+// separador trocado (68.420 lido como 68,42, decisão AU)
+export function avisoDoPreco(precoDigitado: string, cotacao: string | undefined): string | null {
+  if (cotacao === undefined || problemaDoValor(precoDigitado) !== null) return null
+  const preco = lerNumeroDigitado(precoDigitado)
+  const referencia = new Decimal(cotacao)
+  if (preco === null || !referencia.greaterThan(0)) return null
+  const razao = preco.dividedBy(referencia)
+  if (razao.greaterThanOrEqualTo('0.5') && razao.lessThanOrEqualTo('1.5')) return null
+  return (
+    `Bem longe da cotação de hoje (${formatarPreco(referencia, 'USD')}). Numa data antiga, tudo bem; ` +
+    'senão, confira o separador: vírgula e ponto valem como casas decimais.'
+  )
 }
 
 function taxaDosCampos(campos: CamposDaTransacao): Decimal {
@@ -209,7 +251,9 @@ export function validarTransacao(campos: CamposDaTransacao, contexto: ContextoDa
   const campoQuantidade = campoDaQuantidade(campos.informarPor)
   registrar(
     campoQuantidade,
-    problemaDoValor(campos.informarPor === 'quantidade' ? campos.quantidade : campos.valorTotal),
+    campos.informarPor === 'quantidade'
+      ? problemaDoValor(campos.quantidade)
+      : problemaDoValor(campos.valorTotal, LIMITES_DO_TOTAL),
   )
   if (campos.taxa.trim() !== '') registrar('taxa', problemaDoValor(campos.taxa, { podeSerZero: true }))
   const dataMudou = campos.data !== contexto.dataInicial

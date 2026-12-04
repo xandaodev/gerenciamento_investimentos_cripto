@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { posicaoDe, SEM_POSICAO } from '../../calculos/posicao'
 import { Decimal } from '../../formatacao/decimal'
 import {
+  avisoDoPreco,
   calcularPrevia,
+  equivalenteNoOutroModo,
   comFuso,
   instanteDoCampo,
   paraOCampoDeData,
@@ -63,6 +65,61 @@ describe('quantidadeDoTotal', () => {
     // 2/3 = 0,666…: arredondar para cima passaria do valor digitado
     expect(quantidadeDoTotal(new Decimal('2'), new Decimal('3')).toFixed()).toBe('0.666666666666666666')
     expect(quantidadeDoTotal(new Decimal('100'), new Decimal('4')).toFixed()).toBe('25')
+  })
+})
+
+describe('equivalenteNoOutroModo', () => {
+  // os três casos da revisão independente do PR #54: arredondar o total a 2
+  // casas mudava a quantidade gravada (e, no segundo, passava do saldo)
+  it.each([
+    ['0,0073', '68420', '499,466'],
+    ['0,0412', '68420,37', '2818,919244'],
+    ['1,23456789', '0,08765', '0,1082098755585'],
+  ])('troca %s a %s pelo total exato %s e volta à mesma quantidade', (quantidade, preco, total) => {
+    const porQuantidade = { ...CAMPOS, quantidade, precoUnitario: preco }
+    expect(equivalenteNoOutroModo(porQuantidade)).toEqual({ valorTotal: total })
+    const porTotal = { ...porQuantidade, informarPor: 'total' as const, quantidade: '', valorTotal: total }
+    expect(equivalenteNoOutroModo(porTotal)).toEqual({ quantidade })
+    const resultado = validarTransacao({ ...porTotal, taxa: '' }, CONTEXTO)
+    expect(resultado.valida && resultado.dados.quantidade).toBe(quantidade.replace(',', '.'))
+  })
+
+  it('aceita o total exato com mais de 18 casas', () => {
+    const resultado = validarTransacao(
+      {
+        ...CAMPOS,
+        informarPor: 'total',
+        valorTotal: '0,000000000000000001000000000000000001',
+        precoUnitario: '0,000000000000000001',
+      },
+      CONTEXTO,
+    )
+    // (10⁻¹⁸ + 10⁻³⁶) ÷ 10⁻¹⁸ = 1 + 10⁻¹⁸, sem perder a última casa
+    expect(resultado.valida && resultado.dados.quantidade).toBe('1.000000000000000001')
+  })
+
+  it('espera a quantidade e o preço serem números', () => {
+    expect(equivalenteNoOutroModo({ ...CAMPOS, quantidade: '' })).toBeNull()
+    expect(equivalenteNoOutroModo({ ...CAMPOS, precoUnitario: '' })).toBeNull()
+  })
+})
+
+describe('avisoDoPreco', () => {
+  it('avisa quando o preço fica a mais de 50% da cotação', () => {
+    const aviso =
+      'Bem longe da cotação de hoje (US$ 68.420,00). Numa data antiga, tudo bem; senão, confira o separador: ' +
+      'vírgula e ponto valem como casas decimais.'
+    // o símbolo e o número vêm separados por espaço sem quebra
+    const comEspacoComum = (texto: string | null) => texto?.replace(/\u00A0/g, ' ')
+    expect(comEspacoComum(avisoDoPreco('68.420', '68420'))).toBe(aviso)
+    expect(comEspacoComum(avisoDoPreco('102631', '68420'))).toBe(aviso)
+    expect(avisoDoPreco('34210', '68420')).toBeNull()
+    expect(avisoDoPreco('102630', '68420')).toBeNull()
+  })
+
+  it('não avisa sem cotação nem com o preço inválido', () => {
+    expect(avisoDoPreco('68,42', undefined)).toBeNull()
+    expect(avisoDoPreco('abc', '68420')).toBeNull()
   })
 })
 
