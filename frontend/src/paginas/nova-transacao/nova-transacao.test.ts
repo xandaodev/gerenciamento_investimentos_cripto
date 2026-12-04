@@ -5,6 +5,8 @@ import { Decimal } from '../../formatacao/decimal'
 import {
   avisoDoPreco,
   calcularPrevia,
+  camposDaTransacao,
+  saldoDisponivel,
   equivalenteNoOutroModo,
   comFuso,
   instanteDoCampo,
@@ -267,5 +269,86 @@ describe('calcularPrevia', () => {
   it('espera a quantidade e o preço serem números', () => {
     expect(calcularPrevia({ ...CAMPOS, quantidade: '' }, contexto)).toBeNull()
     expect(calcularPrevia({ ...CAMPOS, precoUnitario: 'abc' }, contexto)).toBeNull()
+  })
+})
+
+describe('edição (2.9b)', () => {
+  const VENDA = {
+    id: 12,
+    tipo: 'VENDA',
+    ticker: 'BTC',
+    quantidade: '0.014615609470914937',
+    precoUnitario: '68420.37',
+    taxa: '0.5',
+    data: '2026-11-20T13:00:42.123456Z',
+    corretora: 'Binance',
+  } as const
+
+  it('abre com os valores exatos e a data no fuso do navegador', () => {
+    expect(camposDaTransacao(VENDA)).toEqual({
+      tipo: 'VENDA',
+      ticker: 'BTC',
+      informarPor: 'quantidade',
+      quantidade: '0,014615609470914937',
+      valorTotal: '',
+      precoUnitario: '68420,37',
+      taxa: '0,5',
+      data: '2026-11-20T10:00',
+      corretora: 'Binance',
+    })
+    expect(camposDaTransacao({ ...VENDA, tipo: 'COMPRA', taxa: '0', corretora: null })).toMatchObject({
+      tipo: 'COMPRA',
+      taxa: '',
+      corretora: '',
+    })
+  })
+
+  it('sem mudar a data, não a envia: a transação mantém a que tinha', () => {
+    const campos = camposDaTransacao(VENDA)
+    const resultado = validarTransacao(campos, { agora: AGORA, dataInicial: campos.data, saldo: new Decimal(1) })
+    expect(resultado).toEqual({
+      valida: true,
+      dados: {
+        tipo: 'VENDA',
+        ticker: 'BTC',
+        quantidade: '0.014615609470914937',
+        precoUnitario: '68420.37',
+        taxa: '0.5',
+        data: null,
+        corretora: 'Binance',
+      },
+    })
+  })
+
+  it('o saldo para vender não conta a transação editada', () => {
+    const transacoes = [VENDA, { id: 3, tipo: 'COMPRA', quantidade: '1' }] as const
+    // uma venda volta ao saldo
+    expect(saldoDisponivel(new Decimal('0.5'), transacoes, 12)).toEqual({
+      saldo: new Decimal('0.514615609470914937'),
+      semAEditada: true,
+    })
+    // uma compra sai dele, e o saldo pode ficar negativo
+    expect(saldoDisponivel(new Decimal('0.5'), transacoes, 3)).toEqual({ saldo: new Decimal('-0.5'), semAEditada: true })
+    // a transação é de outro ativo, ou é uma nova
+    expect(saldoDisponivel(new Decimal('0.5'), transacoes, 99)).toEqual({ saldo: new Decimal('0.5'), semAEditada: false })
+    expect(saldoDisponivel(new Decimal('0.5'), undefined, null)).toEqual({ saldo: new Decimal('0.5'), semAEditada: false })
+  })
+
+  it('com o saldo sem a editada negativo ou zero, não há o que vender', () => {
+    expect(erros({ tipo: 'VENDA' }, { saldo: new Decimal('-0.5') })).toEqual({
+      quantidade: 'Você não tem BTC para vender.',
+    })
+  })
+
+  it('a prévia da edição mostra só o total, a quantidade e a taxa', () => {
+    const campos = camposDaTransacao(VENDA)
+    const previa = calcularPrevia(campos, {
+      atual: { posicao: posicaoDe('1', '60000'), ultimaTransacaoEm: null },
+      dataInicial: campos.data,
+      edicao: true,
+    })
+    expect(previa?.efeito).toEqual({ tipo: 'edicao' })
+    expect(previa?.quantidade.toFixed()).toBe('0.014615609470914937')
+    expect(previa?.taxa.toFixed()).toBe('0.5')
   })
 })
