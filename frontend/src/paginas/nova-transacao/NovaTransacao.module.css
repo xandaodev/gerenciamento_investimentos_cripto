@@ -1,0 +1,132 @@
+/* Nova transação (docs/design/telas/NovaTransacao.dc.html) */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+/* Compra / Venda na largura toda, com a cor de cada lado (DESIGN.md §4) */
+.tipos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tipos > button {
+  min-height: var(--alvo-de-toque);
+  font-family: var(--fonte-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tipos > .compra[aria-pressed='true'] {
+  background: var(--up);
+  color: var(--on-accent);
+}
+
+.tipos > .venda[aria-pressed='true'] {
+  background: var(--down);
+  color: var(--on-accent);
+}
+
+.naCarteira {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-2);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* botão de texto, com o alvo de toque inteiro */
+.acaoPequena {
+  min-height: var(--alvo-de-toque);
+  padding: 0 var(--espaco-2);
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.acaoPequena:hover {
+  text-decoration: underline;
+}
+
+/* o seletor "Informar por" fica acima do campo, à direita */
+.quantidade {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.modos {
+  align-self: flex-end;
+}
+
+/* dois campos lado a lado, também no celular (como no design) */
+.dupla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-3);
+  align-items: start;
+}
+
+.dupla input {
+  width: 100%;
+  min-width: 0;
+}
+
+.previa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  padding: var(--espaco-4);
+  border: 1px solid var(--border);
+  border-radius: var(--raio);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.linhasDaPrevia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+  margin: 0;
+}
+
+.linhaDaPrevia {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+}
+
+.linhaDaPrevia dt {
+  color: var(--text-muted);
+}
+
+.linhaDaPrevia dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.efeito {
+  color: var(--accent);
+}
+
+.textoDaPrevia {
+  color: var(--text-muted);
+}
+
+.erroGeral {
+  padding: var(--espaco-3);
+  border: 1px solid var(--down);
+  border-radius: var(--raio);
+  color: var(--down);
+}
+
+.enviar {
+  width: 100%;
+  min-height: 52px;
+  font-size: 15px;
+}

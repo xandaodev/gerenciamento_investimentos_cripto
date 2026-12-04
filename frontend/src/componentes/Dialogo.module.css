@@ -1,0 +1,57 @@
+/* Diálogo modal (decisão AN): painel no centro no desktop, tela cheia no
+   celular (docs/design/telas/NovaTransacao.dc.html) */
+.dialogo {
+  width: min(520px, calc(100vw - 2 * var(--espaco-6)));
+  max-height: calc(100dvh - 2 * var(--espaco-6));
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--raio);
+  background: var(--bg);
+  color: var(--text);
+  overflow: auto;
+}
+
+.dialogo::backdrop {
+  background: rgb(5 9 11 / 75%);
+}
+
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--alvo-de-toque) 1fr var(--alvo-de-toque);
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.fechar {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.titulo {
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.conteudo {
+  padding: var(--espaco-4);
+}
+
+/* celular: a tela inteira, sem moldura */
+@media (max-width: 640px) {
+  .dialogo {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}

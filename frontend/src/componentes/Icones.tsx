@@ -71,3 +71,11 @@ export function IconeConta() {
     </Icone>
   )
 }
+
+export function IconeFechar() {
+  return (
+    <Icone tamanho={16}>
+      <path d="M4 4l12 12M16 4 4 16" />
+    </Icone>
+  )
+}

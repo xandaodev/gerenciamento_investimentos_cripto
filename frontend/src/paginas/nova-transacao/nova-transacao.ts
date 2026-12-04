@@ -346,3 +346,30 @@ export function calcularPrevia(
     },
   }
 }
+
+// ---------------------------------------------------------------------------
+// Depois de registrar
+
+// A tela do ativo recebe, no estado da navegação, o que foi registrado, para
+// confirmar com uma mensagem
+export interface TransacaoRegistrada {
+  readonly tipo: TipoDaTransacao
+  readonly ticker: string
+}
+
+export function estadoDaTransacaoRegistrada(registrada: TransacaoRegistrada): { transacaoRegistrada: TransacaoRegistrada } {
+  return { transacaoRegistrada: registrada }
+}
+
+export function transacaoRegistradaDe(estado: unknown): TransacaoRegistrada | null {
+  if (typeof estado !== 'object' || estado === null || !('transacaoRegistrada' in estado)) return null
+  const registrada = estado.transacaoRegistrada
+  if (typeof registrada !== 'object' || registrada === null) return null
+  const { tipo, ticker } = registrada as Record<string, unknown>
+  if ((tipo !== 'COMPRA' && tipo !== 'VENDA') || typeof ticker !== 'string') return null
+  return { tipo, ticker }
+}
+
+export function mensagemDaTransacaoRegistrada({ tipo, ticker }: TransacaoRegistrada): string {
+  return `${tipo === 'VENDA' ? 'Venda' : 'Compra'} de ${ticker} registrada.`
+}

@@ -7,6 +7,21 @@ import { afterEach } from 'vitest'
 import { usarAutenticacao } from '../api/cliente-http'
 import '../formularios/zod'
 
+// O jsdom não tem o showModal() nem o close() do <dialog> (decisão AN). O
+// substituto só liga e desliga o "open"; o foco e a camada de cima são do
+// navegador e ficam para o teste no navegador de verdade
+if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.open = true
+  }
+}
+if (typeof HTMLDialogElement.prototype.close !== 'function') {
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+}
+
 afterEach(() => {
   cleanup()
   localStorage.clear()

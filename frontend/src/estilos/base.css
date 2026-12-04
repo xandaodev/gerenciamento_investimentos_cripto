@@ -26,6 +26,11 @@ body {
   min-height: 100vh;
 }
 
+/* com um diálogo modal aberto, a página de trás não rola */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 h1,
 h2,
 h3,
