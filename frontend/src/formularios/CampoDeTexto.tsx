@@ -6,7 +6,7 @@ import estilos from './CampoDeTexto.module.css'
 interface Propriedades extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'className'> {
   readonly rotulo: string
   readonly erro?: string | undefined
-  readonly dica?: string
+  readonly dica?: string | undefined
   // valores em mono, como pede o DESIGN.md para inputs numéricos
   readonly numerico?: boolean
   // um botão ao lado da entrada (o "Mostrar" do CampoDeSenha), que recebe o id

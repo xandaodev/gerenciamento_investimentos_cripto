@@ -127,6 +127,7 @@ Ações: "Criar alerta neste preço", "Salvar cenário". Aviso: não considera t
 - Prévia antes de salvar: total, quantidade e **novo preço médio** (compra) ou **lucro realizado** (venda).
 - **Diário:** campo "por que você fez essa operação?" (opcional) com botão de microfone. Toque para gravar (estado vermelho com tempo), toque de novo para parar; o texto transcrito aparece no campo e pode ser editado.
 - Link "Importar" no topo (importação de extrato, fase futura).
+- Como ficou na etapa 2.9a: no desktop, o mesmo conteúdo num diálogo de 520px no centro, sobre o app escurecido; no celular, em tela cheia. O ativo é um campo de texto com os tickers da carteira como sugestão, a cotação e a variação abaixo e, quando há posição, "Na carteira" com a quantidade (e "Vender tudo" na venda). Tudo em dólar (decisão AS). A prévia ganhou o custo com a taxa (compra) ou o recebido sem ela (venda) e, na venda, o que fica na carteira; com uma data anterior à última transação do ativo, ela explica que o efeito depende do histórico. Diário e Importar ficam ocultos até a 3.4 e a importação.
 
 ### Alocação e rebalanceamento — `Alocacao.dc.html`
 - Por ativo: % atual, alvo editável, desvio em p.p., barra com marcador do alvo. Desvio acima da tolerância (padrão 5 p.p.) fica em `warning`. Mostra a soma dos alvos (tem que dar 100%).
@@ -144,7 +145,7 @@ Ações: "Criar alerta neste preço", "Salvar cenário". Aviso: não considera t
 
 ## 6. Telas ainda não desenhadas
 
-Seguem este mesmo sistema quando forem feitas. Login e cadastro já existem (etapa 2.6, sem desenho): um cartão estreito no centro (`surface`, borda `border`; no celular, sem a moldura), logo, título, campos com rótulo, a senha com o botão "Mostrar" e um botão primário na largura toda. Faltam: Transações (lista geral com filtros), Imposto de Renda, Configurações (perfil, privacidade, canais de alerta, sessões, exportar/excluir dados), estados vazios e de erro, carregamento (skeletons com `surface`), e o painel de Nova transação no desktop.
+Seguem este mesmo sistema quando forem feitas. Login e cadastro já existem (etapa 2.6, sem desenho): um cartão estreito no centro (`surface`, borda `border`; no celular, sem a moldura), logo, título, campos com rótulo, a senha com o botão "Mostrar" e um botão primário na largura toda. Faltam: Transações (lista geral com filtros), Imposto de Renda, Configurações (perfil, privacidade, canais de alerta, sessões, exportar/excluir dados), estados vazios e de erro e carregamento (skeletons com `surface`).
 
 ## 7. Como ler os arquivos `telas/*.dc.html`
 

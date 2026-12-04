@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { useResumo } from '../../carteira/atualizacao'
 import { carteiraVazia } from '../../carteira/carteira'
@@ -8,6 +8,7 @@ import { classes } from '../../componentes/classes'
 import { Esqueleto } from '../../componentes/Esqueleto'
 import { EstadoDeErro } from '../../componentes/EstadoDeErro'
 import { EstadoVazio } from '../../componentes/EstadoVazio'
+import { mensagemDaTransacaoRegistrada, transacaoRegistradaDe } from '../nova-transacao/nova-transacao'
 import paginas from '../Pagina.module.css'
 import estilos from './Ativos.module.css'
 import {
@@ -39,6 +40,8 @@ function CarregandoALista() {
 export function PaginaAtivos() {
   const parametros = useParams()
   const [busca, setBusca] = useSearchParams()
+  // a Nova transação acabou de registrar uma compra ou venda deste ativo
+  const registrada = transacaoRegistradaDe(useLocation().state)
   const intervalo = intervaloDaBusca(busca.get(PARAMETRO_DO_INTERVALO))
   const consulta = useResumo()
   const resumo = consulta.data
@@ -90,6 +93,11 @@ export function PaginaAtivos() {
     <>
       <title>{ticker === null ? 'Ativos · CriptoVision' : `${ticker} · Ativos · CriptoVision`}</title>
       <h1 className={paginas.titulo}>Ativos</h1>
+      {registrada === null ? null : (
+        <p className={estilos.confirmacao} role="status">
+          {mensagemDaTransacaoRegistrada(registrada)}
+        </p>
+      )}
       {vazia ? (
         <EstadoVazio
           titulo="Nenhum ativo ainda"

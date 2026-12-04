@@ -26,6 +26,16 @@
   color: var(--accent);
 }
 
+/* a confirmação da Nova transação, ao voltar para o ativo */
+.confirmacao {
+  margin-bottom: var(--espaco-4);
+  padding: var(--espaco-3);
+  border: 1px solid var(--accent-tint-border);
+  border-radius: var(--raio);
+  background: var(--accent-tint-bg);
+  font-size: 13px;
+}
+
 .carregando {
   display: flex;
   flex-direction: column;

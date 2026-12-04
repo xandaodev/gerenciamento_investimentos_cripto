@@ -15,6 +15,10 @@ interface Propriedades<T extends string> {
   // segmentos (BRL/USD, Compra/Venda) ou chips (períodos e timeframes, com o
   // ativo em accent)
   readonly variante?: 'segmentos' | 'chips'
+  // classe a mais no grupo (largura) e em cada opção (a cor da Compra e da
+  // Venda, DESIGN.md §4)
+  readonly classe?: string | undefined
+  readonly classeDaOpcao?: (valor: T) => string | undefined
 }
 
 // Controle segmentado (DESIGN.md §4): botões com aria-pressed num grupo
@@ -26,14 +30,20 @@ export function ControleSegmentado<T extends string>({
   valor,
   aoMudar,
   variante = 'segmentos',
+  classe,
+  classeDaOpcao,
 }: Propriedades<T>) {
   return (
-    <div className={classes(estilos.grupo, variante === 'chips' && estilos.chips)} role="group" aria-label={rotulo}>
+    <div
+      className={classes(estilos.grupo, variante === 'chips' && estilos.chips, classe)}
+      role="group"
+      aria-label={rotulo}
+    >
       {opcoes.map((opcao) => (
         <button
           key={opcao.valor}
           type="button"
-          className={estilos.opcao}
+          className={classes(estilos.opcao, classeDaOpcao?.(opcao.valor))}
           aria-pressed={opcao.valor === valor}
           onClick={() => {
             aoMudar(opcao.valor)
