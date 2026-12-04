@@ -33,6 +33,41 @@ export function digitosDe(valor: Decimal): { inteiros: number; casas: number } {
   return { inteiros, casas: valor.decimalPlaces() }
 }
 
+// Limites do backend para quantidades, preços, taxas e os valores dos
+// simuladores (@Digits integer = 20, fraction = 18 e o DECIMAL(38, 18))
+export const CASAS_MAXIMAS = 18
+export const DIGITOS_INTEIROS_MAXIMOS = 20
+
+export interface OpcoesDoValor {
+  // a taxa pode ser zero; quantidade, preço e os valores simulados não
+  readonly podeSerZero?: boolean
+  readonly casas?: number
+  readonly inteiros?: number
+}
+
+// O que um valor digitado tem de errado (formato, zero, casas e dígitos
+// demais), para a mensagem do campo; nulo se está certo
+export function problemaDoValor(
+  texto: string,
+  { podeSerZero = false, casas: casasMaximas = CASAS_MAXIMAS, inteiros: inteirosMaximos = DIGITOS_INTEIROS_MAXIMOS }: OpcoesDoValor = {},
+): string | null {
+  const problema = problemaDoNumero(texto)
+  if (problema !== null) return problema
+  const valor = lerNumeroDigitado(texto) ?? new Decimal(0)
+  if (!podeSerZero && !valor.greaterThan(0)) return 'Digite um valor maior que zero.'
+  const { inteiros, casas } = digitosDe(valor)
+  if (casas > casasMaximas) return `Use no máximo ${String(casasMaximas)} casas decimais.`
+  if (inteiros > inteirosMaximos) {
+    return `Use no máximo ${String(inteirosMaximos)} dígitos antes da vírgula.`
+  }
+  return null
+}
+
+// O valor de um campo que passou no problemaDoValor; nulo se não passou
+export function valorDoCampo(texto: string, opcoes: OpcoesDoValor = {}): Decimal | null {
+  return problemaDoValor(texto, opcoes) === null ? lerNumeroDigitado(texto) : null
+}
+
 // Um Decimal no formato dos campos: notação simples e vírgula ("68420,5")
 export function paraOCampo(valor: Decimal): string {
   return valor.toFixed().replace('.', ',')
