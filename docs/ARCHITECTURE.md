@@ -1745,5 +1745,6 @@ Os principais pontos identificados são:
 13. ~~`/carteira/total` retorna texto simples com o rótulo "R$", embora os valores não sejam convertidos para reais~~ (resolvida: devolve JSON com o custo das posições, o total aportado, o total recebido em vendas e a moeda `USDT`);
 14. a limpeza diária das sessões roda em toda instância: com mais de uma, todas apagam as mesmas linhas (sem erro, mas em dobro). Uma trava distribuída, como o ShedLock, entra junto com o cache distribuído de cotações (ROADMAP #28);
 15. a renovação não tem janela de tolerância (decisão AB): uma resposta perdida na rede, ou duas abas renovando juntas sem coordenação, derruba a sessão. O frontend serializa a renovação entre abas com a Web Locks API (etapa 2.6).
+16. o cadastro de transação não é idempotente: se a resposta do `POST /api/v1/transacoes` se perder depois de gravar (queda de rede) e a pessoa enviar de novo, a transação fica duplicada. Vale para a API toda. Uma chave de idempotência por envio (o servidor ignora a repetição) resolveria; apontado na revisão independente da 2.9a.
 
 Esses itens serão tratados em commits pequenos e independentes.
